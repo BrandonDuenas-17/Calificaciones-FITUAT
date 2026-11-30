@@ -18,7 +18,7 @@ const SupabaseService = {
   _reconnectTimer: null,
   _listenersBound: false,
 
-  _rpcWithTimeout: async function(fnName, params = {}, timeoutMs = 12000) {
+  _rpcWithTimeout: async function (fnName, params = {}, timeoutMs = 12000) {
     if (!this.client) {
       return { data: null, error: new Error("Cliente Supabase no inicializado") };
     }
@@ -36,7 +36,7 @@ const SupabaseService = {
     }
   },
 
-  scheduleReconnect: function() {
+  scheduleReconnect: function () {
     if (this._reconnectTimer || typeof window === "undefined") return;
     this._reconnectTimer = setInterval(async () => {
       if (this.isInitialized && this.status === "connected") {
@@ -48,14 +48,14 @@ const SupabaseService = {
     }, 5000);
   },
 
-  stopReconnect: function() {
+  stopReconnect: function () {
     if (this._reconnectTimer) {
       clearInterval(this._reconnectTimer);
       this._reconnectTimer = null;
     }
   },
 
-  ensureConnected: async function() {
+  ensureConnected: async function () {
     if (this.isInitialized && this.client) return true;
     if (this.client) {
       return await this.checkConnection();
@@ -63,7 +63,7 @@ const SupabaseService = {
     return await this.init();
   },
 
-  getSessionToken: function() {
+  getSessionToken: function () {
     try {
       return sessionStorage.getItem(SESSION_TOKEN_KEY) || "";
     } catch (e) {
@@ -71,17 +71,17 @@ const SupabaseService = {
     }
   },
 
-  setSessionToken: function(token) {
+  setSessionToken: function (token) {
     try {
       if (token) {
         sessionStorage.setItem(SESSION_TOKEN_KEY, token);
       } else {
         sessionStorage.removeItem(SESSION_TOKEN_KEY);
       }
-    } catch (e) {}
+    } catch (e) { }
   },
 
-  init: async function() {
+  init: async function () {
     if (typeof supabase === "undefined") {
       console.warn("Supabase SDK no detectado.");
       this.status = "offline";
@@ -139,14 +139,14 @@ const SupabaseService = {
     }
   },
 
-  notifyStatusChange: function() {
+  notifyStatusChange: function () {
     if (typeof App !== "undefined" && App.updateCloudStatusBadge) {
       App.updateCloudStatusBadge();
     }
   },
 
   // Inicio de sesión autenticado vía RPC (rate-limit + bcrypt + emisión de token en Postgres)
-  login: async function(identifier, password) {
+  login: async function (identifier, password) {
     this.lastError = null;
     if (!this.isInitialized || !this.client) {
       const connected = await this.ensureConnected();
@@ -213,7 +213,7 @@ const SupabaseService = {
   },
 
   // Validar sesión existente contra la tabla teacher_sessions en Postgres
-  validateSession: async function() {
+  validateSession: async function () {
     const token = this.getSessionToken();
     if (!token) return null;
     if (!this.isInitialized || !this.client) {
@@ -253,7 +253,7 @@ const SupabaseService = {
   },
 
   // Revocar sesión en servidor
-  logout: async function() {
+  logout: async function () {
     this.stopListening();
     this.stopReconnect();
     const token = this.getSessionToken();
@@ -262,12 +262,12 @@ const SupabaseService = {
 
     try {
       await this._rpcWithTimeout("logout_teacher", { p_token: token }, 5000);
-    } catch (e) {}
+    } catch (e) { }
     return true;
   },
 
   // Obtener resumen ligero de docentes (Solo Coordinación; sin descargar 18,702 registros)
-  fetchAdminTeachersSummary: async function() {
+  fetchAdminTeachersSummary: async function () {
     const token = this.getSessionToken();
     if (!token) return null;
     if (!this.isInitialized || !this.client) {
@@ -302,7 +302,7 @@ const SupabaseService = {
   },
 
   // Descarga quirúrgica de calificaciones de un docente (solo dueño o admin)
-  fetchTeacherData: async function(teacherId) {
+  fetchTeacherData: async function (teacherId) {
     const token = this.getSessionToken();
     if (!token || !teacherId) return null;
     if (!this.isInitialized || !this.client) {
@@ -335,7 +335,7 @@ const SupabaseService = {
   },
 
   // Guardar calificaciones autenticado con bloqueo optimista (anti-IDOR y anti-sobrescritura)
-  saveTeacher: async function(teacher, expectedUpdatedAt = null) {
+  saveTeacher: async function (teacher, expectedUpdatedAt = null) {
     if (!teacher || !teacher.id) return { ok: false, reason: "invalid_teacher" };
     const token = this.getSessionToken();
 
@@ -409,7 +409,7 @@ const SupabaseService = {
   },
 
   // Cambio de contraseña propia con bcrypt en servidor
-  updatePassword: async function(oldPassword, newPassword) {
+  updatePassword: async function (oldPassword, newPassword) {
     this.lastError = null;
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !newPassword) {
@@ -450,7 +450,7 @@ const SupabaseService = {
   },
 
   // Restablecimiento de clave de un docente (solo Coordinación)
-  adminResetTeacherPassword: async function(adminPassword, targetTeacherId, newPassword) {
+  adminResetTeacherPassword: async function (adminPassword, targetTeacherId, newPassword) {
     this.lastError = null;
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !targetTeacherId || !newPassword || !adminPassword) {
@@ -492,7 +492,7 @@ const SupabaseService = {
   },
 
   // Alta de nuevo docente (solo Coordinación)
-  createTeacher: async function(teacher) {
+  createTeacher: async function (teacher) {
     this.lastError = null;
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !teacher || !teacher.id) {
@@ -537,7 +537,7 @@ const SupabaseService = {
   },
 
   // Respaldo global autenticado para Coordinación (sin contraseñas)
-  exportAllTeachers: async function() {
+  exportAllTeachers: async function () {
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client) return null;
 
@@ -555,7 +555,7 @@ const SupabaseService = {
   },
 
   // Sondeo seguro en Modo Supervisión (sin abrir SELECT público para Realtime)
-  listenToTeacher: function(teacherId, onUpdate, getLastUpdatedAt) {
+  listenToTeacher: function (teacherId, onUpdate, getLastUpdatedAt) {
     this.stopListening();
     if (!this.isInitialized || !this.client || !teacherId) return null;
 
@@ -572,7 +572,7 @@ const SupabaseService = {
     return this._pollInterval;
   },
 
-  stopListening: function() {
+  stopListening: function () {
     if (this._pollInterval) {
       clearInterval(this._pollInterval);
       this._pollInterval = null;
@@ -580,7 +580,7 @@ const SupabaseService = {
   },
 
   // Reconexión dinámica en segundo plano
-  checkConnection: async function() {
+  checkConnection: async function () {
     if (!this.client) return false;
     try {
       const probeResult = await this._rpcWithTimeout("ping_service", {}, 4000);
@@ -596,7 +596,7 @@ const SupabaseService = {
         }
         return true;
       }
-    } catch (e) {}
+    } catch (e) { }
     this.status = "offline";
     this.notifyStatusChange();
     return false;

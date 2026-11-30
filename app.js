@@ -1143,6 +1143,20 @@ const App = {
       document.documentElement.style.overflow = "";
     }
 
+    // Preservar posición de scroll de la tabla si seguimos en la misma pestaña y materia
+    const sameView = (this._lastRenderedTab === this.activeTab && this._lastRenderedCourseId === this.activeCourseId);
+    let savedScrollTop = 0;
+    let savedScrollLeft = 0;
+    if (sameView && typeof container.querySelector === "function") {
+      const prevWrapper = container.querySelector(".notion-table-wrapper, .attendance-sabana-wrapper");
+      if (prevWrapper) {
+        savedScrollTop = prevWrapper.scrollTop || 0;
+        savedScrollLeft = prevWrapper.scrollLeft || 0;
+      }
+    }
+    this._lastRenderedTab = this.activeTab;
+    this._lastRenderedCourseId = this.activeCourseId;
+
     if (this.activeTab === "admin_dashboard") {
       this.renderAdminDashboard(container);
     } else if (this.activeTab === "gradebook") {
@@ -1155,6 +1169,18 @@ const App = {
       this.renderTeamsPublication(container);
     } else if (this.activeTab === "config") {
       this.renderConfig(container);
+    }
+
+    if (sameView && (savedScrollTop > 0 || savedScrollLeft > 0) && typeof container.querySelector === "function") {
+      const restoreScroll = () => {
+        const nextWrapper = container.querySelector(".notion-table-wrapper, .attendance-sabana-wrapper");
+        if (nextWrapper) {
+          nextWrapper.scrollTop = savedScrollTop;
+          nextWrapper.scrollLeft = savedScrollLeft;
+        }
+      };
+      restoreScroll();
+      setTimeout(restoreScroll, 0);
     }
   },
 
@@ -1764,7 +1790,9 @@ const App = {
               id="footer-max-${uKey}" 
               value="${maxFirmasConfig[uKey] || 10}" 
               onfocus="this.select()"
-              onchange="App.updateMaxFirmasConfig('${uKey}', this.value)"
+              oninput="App.updateMaxFirmasConfig('${uKey}', this.value, true)"
+              onchange="App.updateMaxFirmasConfig('${uKey}', this.value, false)"
+              onblur="App.handleCellBlur(this)"
               title="Haz clic para cambiar el máximo de firmas de la Unidad ${u}" />
           </div>
         </td>
@@ -1801,7 +1829,9 @@ const App = {
                 id="footer-max-part-${uKey}" 
                 value="${maxPartConfig[uKey] || 5}" 
                 onfocus="this.select()"
-                onchange="App.updateMaxPartConfig('${uKey}', this.value)"
+                oninput="App.updateMaxPartConfig('${uKey}', this.value, true)"
+                onchange="App.updateMaxPartConfig('${uKey}', this.value, false)"
+                onblur="App.handleCellBlur(this)"
                 title="Haz clic para cambiar el máximo de participaciones de la Unidad ${u}" />
             </div>
           </td>
@@ -4704,26 +4734,84 @@ const App = {
     this.openManageCourseModal();
   },
 
-  updateMaxFirmasConfig: function(uKey, val) {
+  updateMaxFirmasConfig: function(uKey, val, isLiveInput = false) {
+    if (this.isSupervising && !this.supervisionEditMode) {
+      this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar metas.", "warning");
+      return;
+    }
     const course = this.getActiveCourse();
     if (!course) return;
     if (!course.firmasMaxConfig) course.firmasMaxConfig = {};
-    const num = Math.max(1, Number(val) || 10);
+
+    const parsed = parseInt(val, 10);
+    if (isLiveInput && (val === "" || isNaN(parsed) || parsed < 1)) {
+      return;
+    }
+
+    const num = Math.max(1, Math.min(999, !isNaN(parsed) && parsed >= 1 ? parsed : 10));
+    const prev = course.firmasMaxConfig[uKey];
     course.firmasMaxConfig[uKey] = num;
-    this.saveData();
-    this.render();
-    this.showToast(`Meta de ${uKey.toUpperCase()} actualizada a ${num} firmas`);
+
+    if (!isLiveInput && typeof document !== "undefined") {
+      const footerInp = document.getElementById(`footer-max-${uKey}`);
+      if (footerInp && String(footerInp.value) !== String(num)) {
+        footerInp.value = num;
+      }
+    }
+
+    // Actualización quirúrgica en vivo de todas las filas y promedios sin re-renderizar ni mover el scroll
+    if (typeof document !== "undefined") {
+      (course.records || []).forEach((rec, idx) => {
+        const fVal = rec.firmas ? rec.firmas[uKey] : null;
+        this.updateStudentRowView(idx, "firmas", uKey, fVal);
+      });
+      this.updateSummaryStats();
+    }
+
+    this.debouncedSave();
+    if (!isLiveInput && prev !== num) {
+      this.showToast(`Meta de ${uKey.toUpperCase()} actualizada a ${num} firmas`);
+    }
   },
 
-  updateMaxPartConfig: function(uKey, val) {
+  updateMaxPartConfig: function(uKey, val, isLiveInput = false) {
+    if (this.isSupervising && !this.supervisionEditMode) {
+      this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar metas.", "warning");
+      return;
+    }
     const course = this.getActiveCourse();
     if (!course) return;
     if (!course.participacionMaxConfig) course.participacionMaxConfig = {};
-    const num = Math.max(1, Number(val) || 5);
+
+    const parsed = parseInt(val, 10);
+    if (isLiveInput && (val === "" || isNaN(parsed) || parsed < 1)) {
+      return;
+    }
+
+    const num = Math.max(1, Math.min(999, !isNaN(parsed) && parsed >= 1 ? parsed : 5));
+    const prev = course.participacionMaxConfig[uKey];
     course.participacionMaxConfig[uKey] = num;
-    this.saveData();
-    this.render();
-    this.showToast(`Meta de participaciones de ${uKey.toUpperCase()} actualizada a ${num}`);
+
+    if (!isLiveInput && typeof document !== "undefined") {
+      const footerInp = document.getElementById(`footer-max-part-${uKey}`);
+      if (footerInp && String(footerInp.value) !== String(num)) {
+        footerInp.value = num;
+      }
+    }
+
+    // Actualización quirúrgica en vivo sin destruir la tabla ni reiniciar el scroll
+    if (typeof document !== "undefined") {
+      (course.records || []).forEach((rec, idx) => {
+        const pVal = rec.participacion ? rec.participacion[uKey] : null;
+        this.updateStudentRowView(idx, "participacion", uKey, pVal);
+      });
+      this.updateSummaryStats();
+    }
+
+    this.debouncedSave();
+    if (!isLiveInput && prev !== num) {
+      this.showToast(`Meta de participaciones de ${uKey.toUpperCase()} actualizada a ${num}`);
+    }
   },
 
   // =========================================================================
