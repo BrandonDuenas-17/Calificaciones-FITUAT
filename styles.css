@@ -282,7 +282,6 @@ body {
 }
 
 .btn-course-pair {
-  min-width: 115px;
   justify-content: center;
 }
 
@@ -5900,8 +5899,46 @@ textarea.form-control {
   background: var(--surface-container-lowest) !important;
   border: 1px solid var(--border-color) !important;
   box-shadow: var(--shadow-sm) !important;
-  height: 34px !important;
-  padding: 0 8px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+}
+
+.units-quick-stepper .stepper-label {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.units-quick-stepper .stepper-val {
+  min-width: 18px !important;
+  text-align: center !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.units-quick-stepper .btn,
+.units-quick-stepper .btn-stepper-unit {
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 .page-desc-units-tag {
@@ -5941,11 +5978,41 @@ textarea.form-control {
 
 .btn {
   border-radius: 8px !important;
-  height: 34px !important;
+  height: 36px !important;
+  padding: 0 16px !important;
   font-family: var(--font-sans) !important;
   font-weight: 600 !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  text-align: center !important;
   transition: all 0.15s ease !important;
+}
+
+.btn svg {
+  display: block !important;
+  flex-shrink: 0 !important;
+}
+
+.btn span {
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.btn-sm {
+  height: 30px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+}
+
+.btn-xs {
+  height: 26px !important;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
 }
 
 .btn:active {
