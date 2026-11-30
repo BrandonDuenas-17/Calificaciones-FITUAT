@@ -411,6 +411,7 @@ const SupabaseService = {
   // Cambio de contraseña propia con bcrypt en servidor
   updatePassword: async function (oldPassword, newPassword) {
     this.lastError = null;
+    await this.ensureConnected();
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !newPassword) {
       this.lastError = "No hay sesión activa en el servidor.";
@@ -418,11 +419,11 @@ const SupabaseService = {
     }
 
     try {
-      const { data, error } = await this.client.rpc("change_teacher_password", {
+      const { data, error } = await this._rpcWithTimeout("change_teacher_password", {
         p_token: token,
         p_old_password: oldPassword || "",
         p_new_password: (newPassword || "").trim()
-      });
+      }, 12000);
 
       if (error) {
         this.lastError = error.message;
@@ -430,7 +431,11 @@ const SupabaseService = {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      if (!row || !row.ok) {
+      if (!row || typeof row !== "object") {
+        this.lastError = "Respuesta inválida del servidor (posible portal cautivo de red).";
+        return false;
+      }
+      if (!row.ok) {
         const map = {
           wrong_password: "La contraseña actual ingresada es incorrecta.",
           password_too_short: "La nueva contraseña debe tener al menos 6 caracteres.",
@@ -452,6 +457,7 @@ const SupabaseService = {
   // Restablecimiento de clave de un docente (solo Coordinación)
   adminResetTeacherPassword: async function (adminPassword, targetTeacherId, newPassword) {
     this.lastError = null;
+    await this.ensureConnected();
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !targetTeacherId || !newPassword || !adminPassword) {
       this.lastError = "Parámetros incompletos para restablecer la contraseña.";
@@ -459,12 +465,12 @@ const SupabaseService = {
     }
 
     try {
-      const { data, error } = await this.client.rpc("admin_reset_teacher_password", {
+      const { data, error } = await this._rpcWithTimeout("admin_reset_teacher_password", {
         p_token: token,
         p_admin_password: (adminPassword || "").trim(),
         p_target_teacher_id: (targetTeacherId || "").trim(),
         p_new_password: (newPassword || "").trim()
-      });
+      }, 12000);
 
       if (error) {
         this.lastError = error.message;
@@ -472,7 +478,11 @@ const SupabaseService = {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      if (!row || !row.ok) {
+      if (!row || typeof row !== "object") {
+        this.lastError = "Respuesta inválida del servidor (posible portal cautivo de red).";
+        return false;
+      }
+      if (!row.ok) {
         const map = {
           wrong_admin_password: "La contraseña de administrador es incorrecta.",
           forbidden: "Se requieren privilegios de Coordinación Académica.",
@@ -494,6 +504,7 @@ const SupabaseService = {
   // Alta de nuevo docente (solo Coordinación)
   createTeacher: async function (teacher) {
     this.lastError = null;
+    await this.ensureConnected();
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client || !teacher || !teacher.id) {
       this.lastError = "Sin autorización o datos incompletos.";
@@ -501,7 +512,7 @@ const SupabaseService = {
     }
 
     try {
-      const { data, error } = await this.client.rpc("admin_create_teacher", {
+      const { data, error } = await this._rpcWithTimeout("admin_create_teacher", {
         p_token: token,
         p_id: teacher.id,
         p_nombre: teacher.nombre,
@@ -510,7 +521,7 @@ const SupabaseService = {
         p_password: teacher.password || "",
         p_departamento: teacher.departamento || "Facultad de Ingeniería Tampico",
         p_data: teacher.data || { courses: [], students: [] }
-      });
+      }, 12000);
 
       if (error) {
         this.lastError = error.message;
@@ -518,7 +529,11 @@ const SupabaseService = {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      if (!row || !row.ok) {
+      if (!row || typeof row !== "object") {
+        this.lastError = "Respuesta inválida del servidor (posible portal cautivo de red).";
+        return false;
+      }
+      if (!row.ok) {
         const map = {
           duplicate_teacher: "Ya existe un docente con ese usuario o correo.",
           forbidden: "Solo Coordinación Académica puede registrar nuevos docentes.",
@@ -538,16 +553,18 @@ const SupabaseService = {
 
   // Respaldo global autenticado para Coordinación (sin contraseñas)
   exportAllTeachers: async function () {
+    await this.ensureConnected();
     const token = this.getSessionToken();
     if (!token || !this.isInitialized || !this.client) return null;
 
     try {
-      const { data, error } = await this.client.rpc("admin_export_all_teachers", { p_token: token });
+      const { data, error } = await this._rpcWithTimeout("admin_export_all_teachers", { p_token: token }, 20000);
       if (error) {
         console.error("Error al exportar respaldo global:", error);
         return null;
       }
-      return data || [];
+      if (!Array.isArray(data)) return null;
+      return data;
     } catch (e) {
       console.error("Error de red al exportar respaldo global:", e);
       return null;

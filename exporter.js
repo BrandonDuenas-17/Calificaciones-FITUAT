@@ -27,7 +27,13 @@ const Exporter = {
         const estatus = calcs.hasEvaluations 
           ? (calcs.evalFinal >= 70 ? "APROBADO" : "NO APROBADO") 
           : "PENDIENTE";
-        const getEval = (u) => (calcs.evalU[u] !== null && calcs.evalU[u] !== undefined) ? calcs.evalU[u] : "-";
+        const getEval = (u) => {
+          const hasVal = calcs.evalU[u] !== null && calcs.evalU[u] !== undefined;
+          if (calcs.isSinDerechoU && calcs.isSinDerechoU[u]) {
+            return calcs.esReprobarCero ? "SD (0)" : (hasVal ? `SD (${calcs.evalU[u]})` : "SD");
+          }
+          return hasVal ? calcs.evalU[u] : "-";
+        };
         const evalVals = unitIndices.map(u => getEval(u));
 
         const baseRow = includeNames ? [rec.matricula, student.nombre] : [rec.matricula];
@@ -69,8 +75,11 @@ const Exporter = {
           ? (calcs.evalFinal >= 70 ? "APROBADO" : "NO APROBADO") 
           : "PENDIENTE";
         const getEval = (u) => {
-          if (calcs.isSinDerechoU && calcs.isSinDerechoU[u]) return "SD";
-          return (calcs.evalU[u] !== null && calcs.evalU[u] !== undefined) ? calcs.evalU[u] : "";
+          const hasVal = calcs.evalU[u] !== null && calcs.evalU[u] !== undefined;
+          if (calcs.isSinDerechoU && calcs.isSinDerechoU[u]) {
+            return calcs.esReprobarCero ? "SD (0)" : (hasVal ? `SD (${calcs.evalU[u]})` : "SD");
+          }
+          return hasVal ? calcs.evalU[u] : "";
         };
 
         const f = rec.firmas || {};

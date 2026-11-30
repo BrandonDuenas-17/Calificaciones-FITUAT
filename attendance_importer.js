@@ -864,7 +864,7 @@ Object.assign(App, {
 
           const totalClases = pCnt + fCnt + rCnt + jCnt;
           detectedF = fCnt + Math.floor(rCnt / 2);
-          detectedPct = totalClases > 0 ? Math.round(((pCnt + (rCnt * 0.5) + jCnt) / totalClases) * 100) : 100;
+          detectedPct = totalClases > 0 ? Math.round(((pCnt + (rCnt * 0.5) + jCnt) / totalClases) * 100) : null;
 
           // Si el alumno no tuvo marcas de clase individuales pero el Excel tiene columnas de totales (ASIS/FALT)
           if (totalClases === 0 && (colFaltas !== -1 || colPct !== -1 || colAsist !== -1)) {
@@ -902,7 +902,7 @@ Object.assign(App, {
             }
             const uTot = uP + uF + uR + uJ;
             const uFaltas = uF + Math.floor(uR / 2);
-            const uPct = uTot > 0 ? Math.min(100, Math.max(0, Math.round(((uP + (uR * 0.5) + uJ) / uTot) * 100))) : 100;
+            const uPct = uTot > 0 ? Math.min(100, Math.max(0, Math.round(((uP + (uR * 0.5) + uJ) / uTot) * 100))) : null;
             unitStats[u] = { faltas: uFaltas, pct: uPct, totalClases: uTot };
           }
         } else {
@@ -945,7 +945,7 @@ Object.assign(App, {
         for (let u = 1; u <= numUnits; u++) {
           emptyUnitStats[u] = {
             faltas: (rec.faltas && rec.faltas[`u${u}`] !== undefined) ? Number(rec.faltas[`u${u}`]) : 0,
-            pct: (rec.asistencia && rec.asistencia[`u${u}`] !== undefined) ? Number(rec.asistencia[`u${u}`]) : 100,
+            pct: (rec.asistencia && rec.asistencia[`u${u}`] !== undefined && rec.asistencia[`u${u}`] !== null) ? Number(rec.asistencia[`u${u}`]) : null,
             totalClases: 0
           };
         }
@@ -973,8 +973,8 @@ Object.assign(App, {
       const pctMatch = totalAlumnos > 0 ? Math.round((matchCount / totalAlumnos) * 100) : 0;
 
       let colDiag = [];
-      if (colMatricula !== -1) colDiag.push(`Matrícula (Col ${headers[colMatricula] || colMatricula + 1})`);
-      if (colNombre !== -1) colDiag.push(`Nombre (Col ${headers[colNombre] || colNombre + 1})`);
+      if (colMatricula !== -1) colDiag.push(`Matrícula (Col ${this.escapeHtml(headers[colMatricula] || String(colMatricula + 1))})`);
+      if (colNombre !== -1) colDiag.push(`Nombre (Col ${this.escapeHtml(headers[colNombre] || String(colNombre + 1))})`);
       if (dateColumns.length > 0) colDiag.push(`${dateColumns.length} Fechas de Clase`);
       if (colFaltas !== -1) colDiag.push(`Totales de Faltas`);
       if (colPct !== -1 || colAsist !== -1) colDiag.push(`% de Asistencia`);
@@ -1050,15 +1050,15 @@ Object.assign(App, {
           for (let u = 1; u <= numUnits; u++) {
             const st = item.unitStats && item.unitStats[u];
             const fVal = st ? st.faltas : 0;
-            const pVal = st ? st.pct : 100;
+            const pVal = st ? st.pct : null;
             fArr.push(`U${u}: <b style="${fVal > 0 ? 'color: var(--color-red);' : ''}">${fVal}</b>`);
-            pArr.push(`U${u}: <b style="color: var(--uat-orange);">${pVal}%</b>`);
+            pArr.push(`U${u}: <b style="color: var(--uat-orange);">${pVal !== null && pVal !== undefined ? pVal + '%' : '-'}</b>`);
           }
           faltasCell = `<div style="font-size: 11px;">${fArr.join(" • ")}</div>`;
           pctCell = `<div style="font-size: 11px;">${pArr.join(" • ")}</div>`;
         } else {
           faltasCell = `<span style="font-weight: 700; ${isOk && item.faltas > 0 ? 'color: var(--color-red);' : ''}">${item.faltas !== undefined ? item.faltas : '-'}</span>`;
-          pctCell = `<span style="font-weight: 700; ${isOk ? 'color: var(--uat-orange);' : ''}">${item.asistenciaPct !== undefined ? item.asistenciaPct + '%' : '-'}</span>`;
+          pctCell = `<span style="font-weight: 700; ${isOk ? 'color: var(--uat-orange);' : ''}">${item.asistenciaPct !== undefined && item.asistenciaPct !== null ? item.asistenciaPct + '%' : '-'}</span>`;
         }
 
         rowsHtml += `

@@ -18,7 +18,7 @@
   <!-- Invalidador proactivo de caché: fuerza refresco inmediato si el cliente tiene código desfasado -->
   <script>
     (function() {
-      const CURRENT_APP_VERSION = "2026.11.30.v77";
+      const CURRENT_APP_VERSION = "2026.11.30.v78";
       const storedVersion = localStorage.getItem("fiuat_client_version");
       if (storedVersion !== CURRENT_APP_VERSION) {
         localStorage.setItem("fiuat_client_version", CURRENT_APP_VERSION);
@@ -31,7 +31,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=77">
+  <link rel="stylesheet" href="styles.css?v=78">
   <!-- SheetJS para generación de archivos Excel (.xlsx) nativos -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 </head>
@@ -302,7 +302,7 @@
               </div>
               <div>
                 <label id="manageMaxFaltasLabel" style="font-size: 12px; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 4px; text-align: center;">Máx. Faltas por Unidad:</label>
-                <input type="number" min="1" max="50" id="manageMaxFaltasInput" class="form-control" style="text-align: center; font-weight: 700;" value="3" />
+                <input type="number" min="0" max="50" id="manageMaxFaltasInput" class="form-control" style="text-align: center; font-weight: 700;" value="3" />
               </div>
             </div>
 
@@ -785,11 +785,11 @@
 
   <!-- Supabase JS Client v2 (Nativo para navegador) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script src="math_engine.js?v=77"></script>
-  <script src="supabase_service.js?v=77"></script>
-  <script src="exporter.js?v=77"></script>
-  <script src="app.js?v=77"></script>
-  <script src="attendance_importer.js?v=77"></script>
-  <script src="admin_panel.js?v=77"></script>
+  <script src="math_engine.js?v=78"></script>
+  <script src="supabase_service.js?v=78"></script>
+  <script src="exporter.js?v=78"></script>
+  <script src="app.js?v=78"></script>
+  <script src="attendance_importer.js?v=78"></script>
+  <script src="admin_panel.js?v=78"></script>
 </body>
 </html>

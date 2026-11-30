@@ -55,16 +55,16 @@ const App = {
   attendanceMode: "sabana", // "sabana" (cuadrícula completa institucional), "diario" o "rapido"
   attendanceActiveSessionId: null,
 
-  isAdmin: function() {
+  isAdmin: function () {
     return !!(_currentSessionUser && _currentSessionUser.role === 'admin' && Object.isFrozen(_currentSessionUser));
   },
 
-  getWorkingTeacherId: function() {
+  getWorkingTeacherId: function () {
     if (this.isSupervising && this.supervisingTeacherId) return this.supervisingTeacherId;
     return this.currentUser ? this.currentUser.id : null;
   },
 
-  escapeHtml: function(str) {
+  escapeHtml: function (str) {
     if (str === null || str === undefined) return "";
     return String(str)
       .replace(/&/g, "&amp;")
@@ -74,7 +74,17 @@ const App = {
       .replace(/'/g, "&#039;");
   },
 
-  startInactivityTimer: function() {
+  safeNumVal: function (val) {
+    if (val === null || val === undefined || val === "") return "";
+    const n = Number(val);
+    return isNaN(n) ? "" : String(n);
+  },
+
+  sanitizeSessionId: function (id) {
+    return String(id || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+  },
+
+  startInactivityTimer: function () {
     this.stopInactivityTimer();
     // Excluir al usuario maestro (Coordinación / Administrador) del auto-cierre por inactividad
     if (!this.currentUser || this.isAdmin()) return;
@@ -83,7 +93,7 @@ const App = {
     }, this.inactivityTimeoutMs);
   },
 
-  resetInactivityTimer: function() {
+  resetInactivityTimer: function () {
     // Si no hay usuario activo o es el usuario maestro, no aplicar temporizador
     if (!this.currentUser || this.isAdmin()) return;
     if (this.inactivityTimer) {
@@ -94,14 +104,14 @@ const App = {
     }, this.inactivityTimeoutMs);
   },
 
-  stopInactivityTimer: function() {
+  stopInactivityTimer: function () {
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
     }
   },
 
-  handleInactivityTimeout: async function() {
+  handleInactivityTimeout: async function () {
     // Cerrar sesión únicamente para cuentas docentes ordinarias, nunca al usuario maestro
     if (this.currentUser && !this.isAdmin()) {
       try {
@@ -115,7 +125,7 @@ const App = {
     }
   },
 
-  init: async function() {
+  init: async function () {
     this.initTheme();
     this.setupEventListeners();
 
@@ -133,7 +143,7 @@ const App = {
       sessionStorage.removeItem("notion_ephemeral_sec_key");
       sessionStorage.removeItem("fiuat_active_session_token");
       sessionStorage.removeItem("calificaciones_active_teacher_id");
-    } catch (e) {}
+    } catch (e) { }
 
     this.renderLoadingState();
 
@@ -155,7 +165,7 @@ const App = {
     }
   },
 
-  renderLoadingState: function() {
+  renderLoadingState: function () {
     const container = document.getElementById("tabContentContainer");
     if (!container) return;
     container.innerHTML = `
@@ -173,7 +183,7 @@ const App = {
     `;
   },
 
-  onCloudReconnected: async function() {
+  onCloudReconnected: async function () {
     this.updateCloudStatusBadge();
     this.showToast("🟢 Conexión con Supabase restablecida exitosamente", "success");
     if (this.currentUser && this.data) {
@@ -188,7 +198,7 @@ const App = {
     this.render();
   },
 
-  scheduleAutoRetrySave: function() {
+  scheduleAutoRetrySave: function () {
     if (this._autoRetryTimer || typeof window === "undefined") return;
     this._autoRetryTimer = setInterval(async () => {
       if (!this.currentUser || !this._hasUnsavedChanges) {
@@ -204,7 +214,7 @@ const App = {
     }, 4000);
   },
 
-  stopAutoRetrySave: function() {
+  stopAutoRetrySave: function () {
     if (this._autoRetryTimer) {
       clearInterval(this._autoRetryTimer);
       this._autoRetryTimer = null;
@@ -212,7 +222,7 @@ const App = {
   },
 
   // Sincronización silenciosa al volver a la pestaña (previene conflictos entre pestañas o salones)
-  syncFromCloudIfNewer: async function(forceCheck = false) {
+  syncFromCloudIfNewer: async function (forceCheck = false) {
     if (!this.currentUser || !this.data) return false;
     if (this._hasUnsavedChanges || this.saveTimer || this._pendingSave) {
       if (!this._isSaving) {
@@ -257,7 +267,7 @@ const App = {
   },
 
   // Fusión 3-vías no destructiva (combina cambios locales y remotos sin perder calificaciones ni lanzar popups)
-  mergeTeacherData: function(baseData, localData, remoteData) {
+  mergeTeacherData: function (baseData, localData, remoteData) {
     if (!remoteData || typeof remoteData !== "object") return JSON.parse(JSON.stringify(localData || { courses: [], students: [] }));
     if (!localData || typeof localData !== "object") return JSON.parse(JSON.stringify(remoteData));
 
@@ -432,7 +442,7 @@ const App = {
     return merged;
   },
 
-  sanitizeTeacher: function(t) {
+  sanitizeTeacher: function (t) {
     if (!t) return t;
     if (t.departamento && (t.departamento.includes("Ã") || t.departamento.includes("Ingenier"))) {
       t.departamento = "Facultad de Ingeniería Tampico";
@@ -443,7 +453,7 @@ const App = {
     return t;
   },
 
-  getTeacherInitials: function(name) {
+  getTeacherInitials: function (name) {
     if (!name) return "DOC";
     const clean = name.replace(/^(ING\.|DRA\.|DR\.|LIC\.|MTRO\.|MTRA\.|PROF\.)\s+/i, '').trim();
     const words = clean.split(/\s+/).filter(Boolean);
@@ -454,7 +464,7 @@ const App = {
   },
 
   // Validar sesión existente en servidor sin descargar datos antes del login (Zero-Leak)
-  loadDataFromCloud: async function() {
+  loadDataFromCloud: async function () {
     if (typeof SupabaseService === "undefined" || !SupabaseService.isInitialized) {
       this.loadFallbackData();
       return;
@@ -480,7 +490,7 @@ const App = {
     }
   },
 
-  _hydrateAuthenticatedSession: async function(teacherObj, mustChangePassword) {
+  _hydrateAuthenticatedSession: async function (teacherObj, mustChangePassword) {
     const cleanTeacher = this.sanitizeTeacher(Object.assign({}, teacherObj));
     this.mustChangePassword = !!mustChangePassword;
     this.isSupervising = false;
@@ -513,7 +523,7 @@ const App = {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
       if (!teacherData) teacherData = { courses: [], students: [] };
 
       if (Array.isArray(teacherData.courses)) {
@@ -544,7 +554,7 @@ const App = {
     this.startInactivityTimer();
   },
 
-  loadFallbackData: function() {
+  loadFallbackData: function () {
     this.teachers = [];
     _setAuthenticatedUser(null);
     this.data = null;
@@ -555,7 +565,7 @@ const App = {
     this.mustChangePassword = false;
   },
 
-  updateCloudStatusBadge: function() {
+  updateCloudStatusBadge: function () {
     const container = document.getElementById("cloudStatusContainer");
     if (!container) return;
 
@@ -595,7 +605,7 @@ const App = {
     }
   },
 
-  setCloudSaveStatus: function(status, detail) {
+  setCloudSaveStatus: function (status, detail) {
     const indicator = document.getElementById("cloudSaveStatusIndicator");
     const textElem = document.getElementById("cloudSaveStatusText");
     if (!indicator || !textElem) return;
@@ -619,7 +629,7 @@ const App = {
   saveTimer: null,
 
   // Guardado autenticado en Supabase con cola serializada y control de concurrencia optimista
-  saveData: async function(forceOverwrite = false) {
+  saveData: async function (forceOverwrite = false) {
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -665,7 +675,7 @@ const App = {
               dirty: true,
               timestamp: Date.now()
             }));
-          } catch (e) {}
+          } catch (e) { }
 
           // Sincronizar en memoria el arreglo de profesores
           if (Array.isArray(this.teachers)) {
@@ -704,7 +714,7 @@ const App = {
                 dirty: false,
                 timestamp: Date.now()
               }));
-            } catch (e) {}
+            } catch (e) { }
             this.setCloudSaveStatus("saved");
             lastResult = true;
             continue;
@@ -730,7 +740,7 @@ const App = {
                     dirty: false,
                     timestamp: Date.now()
                   }));
-                } catch (e) {}
+                } catch (e) { }
                 this.setCloudSaveStatus("saved");
                 lastResult = true;
                 continue;
@@ -745,7 +755,7 @@ const App = {
                 // Fusión inteligente 3-vías: preserva los cambios remotos y aplica encima las celdas editadas localmente
                 let baseData = null;
                 if (previousSavedJson) {
-                  try { baseData = JSON.parse(previousSavedJson); } catch (e) {}
+                  try { baseData = JSON.parse(previousSavedJson); } catch (e) { }
                 }
                 const mergedData = this.mergeTeacherData(baseData, clonedData, fresh.data);
                 clonedData = mergedData;
@@ -793,7 +803,7 @@ const App = {
                 dirty: false,
                 timestamp: Date.now()
               }));
-            } catch (e) {}
+            } catch (e) { }
             lastResult = true;
           } else {
             if (res && res.reason === "unauthorized") {
@@ -822,7 +832,7 @@ const App = {
   },
 
   // Mini-guardado forzado e instantáneo solo cuando existen cambios pendientes
-  flushSave: async function() {
+  flushSave: async function () {
     const hadTimer = !!this.saveTimer;
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
@@ -838,7 +848,7 @@ const App = {
   },
 
   // Manejo de salida o desenfoque de celda (blur): confirma y mini-guarda si hubo edición
-  handleCellBlur: function(inputEl) {
+  handleCellBlur: function (inputEl) {
     if (inputEl) {
       inputEl.classList.remove("cell-saved-flash");
       void inputEl.offsetWidth; // Forzar reflow para animación reactiva
@@ -851,7 +861,7 @@ const App = {
   },
 
   // Guardado optimizado con debounce para escritura fluida en celdas (directo a Supabase)
-  debouncedSave: function() {
+  debouncedSave: function () {
     this._hasUnsavedChanges = true;
     this.setCloudSaveStatus("saving");
     if (this.saveTimer) clearTimeout(this.saveTimer);
@@ -861,7 +871,7 @@ const App = {
     }, 350);
   },
 
-  clearCurrentCourseData: function() {
+  clearCurrentCourseData: function () {
     const course = this.getActiveCourse();
     if (!course) return;
     const confirmWord = prompt(`⚠️ ADVERTENCIA: Estás a punto de vaciar todos los alumnos y calificaciones de "${course.nombre}".\n\nEsta acción se sincronizará a Supabase. Para confirmar, escribe exactamente "BORRAR":`);
@@ -875,35 +885,35 @@ const App = {
     }
   },
 
-  initTheme: function() {
+  initTheme: function () {
     const savedTheme = sessionStorage.getItem("notion_theme") || localStorage.getItem("notion_theme") || "light";
     this.theme = savedTheme;
     document.documentElement.setAttribute("data-theme", this.theme);
     this.updateThemeButton();
-    try { localStorage.removeItem("notion_theme"); } catch(e) {}
+    try { localStorage.removeItem("notion_theme"); } catch (e) { }
   },
 
-  toggleTheme: function() {
+  toggleTheme: function () {
     this.theme = this.theme === "light" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", this.theme);
     sessionStorage.setItem("notion_theme", this.theme);
     this.updateThemeButton();
   },
 
-  updateThemeButton: function() {
+  updateThemeButton: function () {
     const btn = document.getElementById("themeToggleBtn");
     if (btn) {
-      btn.innerHTML = this.theme === "light" 
+      btn.innerHTML = this.theme === "light"
         ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg> Modo Oscuro`
         : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg> Modo Claro`;
     }
   },
 
-  normalizePeriodo: function(p) {
+  normalizePeriodo: function (p) {
     return MathEngine.normalizePeriodo(p);
   },
 
-  getAvailableSemesters: function() {
+  getAvailableSemesters: function () {
     const semestersSet = new Set(["2026 - 3 OTOÑO", "2026 - 1 PRIMAVERA"]);
     if (this.data && Array.isArray(this.data.courses)) {
       this.data.courses.forEach(c => {
@@ -922,7 +932,7 @@ const App = {
     return arr;
   },
 
-  getSelectedSemester: function() {
+  getSelectedSemester: function () {
     const available = this.getAvailableSemesters();
     if (this.selectedSemester && available.includes(this.selectedSemester)) {
       return this.selectedSemester;
@@ -941,13 +951,13 @@ const App = {
     return this.selectedSemester;
   },
 
-  getCoursesForSelectedSemester: function() {
+  getCoursesForSelectedSemester: function () {
     if (!this.data || !Array.isArray(this.data.courses)) return [];
     const currentSemester = this.getSelectedSemester();
     return this.data.courses.filter(c => this.normalizePeriodo(c.periodo) === currentSemester);
   },
 
-  switchSemester: function(semester) {
+  switchSemester: function (semester) {
     const normSemester = this.normalizePeriodo(semester);
     this.selectedSemester = normSemester;
 
@@ -967,7 +977,7 @@ const App = {
     this.render();
   },
 
-  getActiveCourse: function() {
+  getActiveCourse: function () {
     if (!this.data || !Array.isArray(this.data.courses) || this.data.courses.length === 0) {
       return null;
     }
@@ -984,7 +994,7 @@ const App = {
     return null;
   },
 
-  renderEmptyGradebook: function(container) {
+  renderEmptyGradebook: function (container) {
     const selectedSem = this.getSelectedSemester();
     const availableSemesters = this.getAvailableSemesters();
     let semesterSelectHtml = "";
@@ -1073,7 +1083,7 @@ const App = {
     `;
   },
 
-  getStudentsMap: function() {
+  getStudentsMap: function () {
     const map = {};
     (this.data.students || []).forEach(s => {
       map[s.matricula] = s;
@@ -1082,28 +1092,28 @@ const App = {
   },
 
   // Delegación al motor matemático (math_engine.js)
-  getAttendancePolicy: function(course) {
+  getAttendancePolicy: function (course) {
     return MathEngine.getAttendancePolicy(course);
   },
 
-  calculateStudentGrades: function(record, course) {
+  calculateStudentGrades: function (record, course) {
     return MathEngine.calculateStudentGrades(record, course);
   },
 
-  getStudentSemesterFaltas: function(record, course, currentUnitOverride, currentUnitFaltasVal) {
+  getStudentSemesterFaltas: function (record, course, currentUnitOverride, currentUnitFaltasVal) {
     return MathEngine.getStudentSemesterFaltas(record, course, currentUnitOverride, currentUnitFaltasVal);
   },
 
-  getModoExcederLabel: function(modo) {
+  getModoExcederLabel: function (modo) {
     return MathEngine.getModoExcederLabel(modo);
   },
 
-  calculateCourseStats: function(course) {
+  calculateCourseStats: function (course) {
     return MathEngine.calculateCourseStats(course);
   },
 
   // RENDERIZADO PRINCIPAL
-  render: function() {
+  render: function () {
     this.renderTeacherProfile();
     this.renderSupervisionBanner();
     this.updateCloudStatusBadge();
@@ -1184,7 +1194,7 @@ const App = {
     }
   },
 
-  renderTeacherProfile: function() {
+  renderTeacherProfile: function () {
     const container = document.getElementById("teacherProfileContainer");
     if (!container) return;
 
@@ -1256,7 +1266,7 @@ const App = {
     `;
   },
 
-  toggleTeacherDropdown: function(event) {
+  toggleTeacherDropdown: function (event) {
     if (event) event.stopPropagation();
     const dropdown = document.getElementById("teacherDropdown");
     if (dropdown) {
@@ -1264,7 +1274,7 @@ const App = {
     }
   },
 
-  renderNavTabs: function() {
+  renderNavTabs: function () {
     const nav = document.getElementById("navTabs");
     if (!nav) return;
 
@@ -1299,7 +1309,7 @@ const App = {
       `;
     }
 
-    const courseTabTitle = course 
+    const courseTabTitle = course
       ? `${this.escapeHtml(course.nombre || 'Materia')} • ${this.escapeHtml(course.grupo || 'Grupo A')}`
       : `Calificador (${this.escapeHtml(this.getSelectedSemester())})`;
     const teamsTabTitle = course
@@ -1370,7 +1380,7 @@ const App = {
     }
   },
 
-  switchTab: function(tabName) {
+  switchTab: function (tabName) {
     // Control de Acceso Estricto VULN-04
     if (tabName === 'admin_dashboard' && !this.isAdmin()) {
       alert("Acceso Restringido: Se requieren privilegios de Coordinación Académica para ver el Panel de Control Maestro.");
@@ -1380,7 +1390,7 @@ const App = {
     this.render();
   },
 
-  switchCourse: function(courseId) {
+  switchCourse: function (courseId) {
     this.activeCourseId = courseId;
     const course = this.data?.courses?.find(c => c.id === courseId);
     if (course && course.periodo) {
@@ -1390,7 +1400,7 @@ const App = {
   },
 
   // 1. VISTA DE CALIFICADOR (RÉPLICA DE NOTION)
-  renderGradebook: function(container) {
+  renderGradebook: function (container) {
     const course = this.getActiveCourse();
     if (!course) {
       this.renderEmptyGradebook(container);
@@ -1415,7 +1425,7 @@ const App = {
     records.forEach((rec, index) => {
       const student = studentsMap[rec.matricula] || { nombre: "Alumno no registrado en Base Maestra" };
       const calcs = this.calculateStudentGrades(rec, course);
-      
+
       const searchData = (rec.matricula + " " + (student.nombre || "")).toLowerCase();
       const isMatch = !searchLower || searchData.includes(searchLower);
       if (isMatch) visibleCount++;
@@ -1440,7 +1450,7 @@ const App = {
         firmasCells += `
           <td class="col-number-input">
             <div class="firmas-cell-content">
-              <input type="number" inputmode="numeric" min="0" max="99" class="cell-input firmas-num-input ${isLocked ? 'cell-locked' : ''} ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${val}" 
+              <input type="number" inputmode="numeric" min="0" max="99" class="cell-input firmas-num-input ${isLocked ? 'cell-locked' : ''} ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${this.safeNumVal(val)}" 
                 placeholder="-" data-col="firmas-${uKey}"
                 ${isFieldReadOnly ? `readonly title="${isAuditReadOnly ? 'Modo Auditoría (Solo Lectura)' : 'Unidad bloqueada (Solo Lectura)'}"` : ''}
                 onfocus="this.select()"
@@ -1473,7 +1483,7 @@ const App = {
           <td style="min-width: 110px;">
             <div class="progress-bar-wrap">
               <input type="number" inputmode="decimal" min="0" max="100" class="cell-input ${isLocked ? 'cell-locked' : ''} ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" style="width: 48px; text-align: right; font-weight: 500;" 
-                value="${val}" placeholder="-" data-col="examenes-${uKey}"
+                value="${this.safeNumVal(val)}" placeholder="-" data-col="examenes-${uKey}"
                 ${isFieldReadOnly ? `readonly title="${isAuditReadOnly ? 'Modo Auditoría (Solo Lectura)' : 'Unidad bloqueada (Solo Lectura)'}"` : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -1536,7 +1546,7 @@ const App = {
               <div class="firmas-cell-content" style="justify-content: flex-end; gap: 4px;">
                 ${faltasBadgeHtml}
                 <input type="number" inputmode="numeric" min="0" max="100" class="cell-input ${isLocked ? 'cell-locked' : ''} ${isAuditReadOnly ? 'cell-readonly-audit' : ''} ${isSd ? 'cell-sd-text' : (isAsistPerdida ? 'cell-sd-text' : '')}" style="width: 44px; text-align: right; font-weight: 600;"
-                  value="${val}" placeholder="-" data-col="asistencia-${uKey}"
+                  value="${this.safeNumVal(val)}" placeholder="-" data-col="asistencia-${uKey}"
                   ${isFieldReadOnly ? `readonly title="${isAuditReadOnly ? 'Modo Auditoría (Solo Lectura)' : 'Unidad bloqueada'}"` : ''}
                   onfocus="this.select()"
                   onblur="App.handleCellBlur(this)"
@@ -1570,7 +1580,7 @@ const App = {
             <td class="col-number-input" style="min-width: 85px;">
               <div class="firmas-cell-content" style="justify-content: flex-end; gap: 4px;">
                 <input type="number" inputmode="numeric" min="0" max="999" class="cell-input ${isLocked ? 'cell-locked' : ''} ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" style="width: 44px; text-align: right; font-weight: 600;" 
-                  value="${val}" placeholder="-" data-col="participacion-${uKey}"
+                  value="${this.safeNumVal(val)}" placeholder="-" data-col="participacion-${uKey}"
                   ${isFieldReadOnly ? `readonly title="${isAuditReadOnly ? 'Modo Auditoría (Solo Lectura)' : 'Unidad bloqueada'}"` : ''}
                   onfocus="this.select()"
                   onblur="App.handleCellBlur(this)"
@@ -1608,7 +1618,7 @@ const App = {
         evalCells += `
           <td class="col-calc ${isSd ? 'cell-sin-derecho' : ''}">
             <div class="firmas-cell-content">
-              <span id="val-eval-${index}-${uKey}" style="${isSd ? 'color: var(--color-red); font-weight: 800;' : ''}">${isSd ? 'SD' : displayVal}</span>
+              <span id="val-eval-${index}-${uKey}" style="${isSd ? 'color: var(--color-red); font-weight: 800;' : ''}">${isSd ? (calcs.esReprobarCero ? 'SD (0)' : (hasVal ? `SD (${val})` : 'SD')) : displayVal}</span>
               <svg class="progress-ring" viewBox="0 0 20 20">
                 <circle class="progress-ring-circle-bg" cx="10" cy="10" r="7"/>
                 <circle id="ring-eval-${index}-${uKey}" class="progress-ring-circle" cx="10" cy="10" r="7" 
@@ -1659,7 +1669,7 @@ const App = {
           ${participacionCells}
           ${evalCells}
           <td class="col-number-input">
-            <input type="number" inputmode="decimal" min="0" max="100" class="cell-input ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${rec.proyecto ?? ''}" placeholder="-" data-col="proyecto"
+            <input type="number" inputmode="decimal" min="0" max="100" class="cell-input ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${this.safeNumVal(rec.proyecto)}" placeholder="-" data-col="proyecto"
               ${isAuditReadOnly ? 'readonly title="Modo Auditoría (Solo Lectura)"' : ''}
               onfocus="this.select()"
               onblur="App.handleCellBlur(this)"
@@ -1667,7 +1677,7 @@ const App = {
               onkeydown="App.handleCellKeydown(event, this)" />
           </td>
           <td class="col-number-input">
-            <input type="number" inputmode="numeric" min="0" max="10" class="cell-input ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${rec.puntosExtra || 0}" placeholder="0" data-col="puntosExtra"
+            <input type="number" inputmode="numeric" min="0" max="10" class="cell-input ${isAuditReadOnly ? 'cell-readonly-audit' : ''}" value="${this.safeNumVal(rec.puntosExtra || 0)}" placeholder="0" data-col="puntosExtra"
               ${isAuditReadOnly ? 'readonly title="Modo Auditoría (Solo Lectura)"' : ''}
               onfocus="this.select()"
               onblur="App.handleCellBlur(this)"
@@ -1788,7 +1798,7 @@ const App = {
             <span class="summary-label">MAX:</span>
             <input type="number" min="1" max="100" class="footer-max-firmas-input" 
               id="footer-max-${uKey}" 
-              value="${maxFirmasConfig[uKey] || 10}" 
+              value="${this.safeNumVal(maxFirmasConfig[uKey] || 10)}" 
               onfocus="this.select()"
               oninput="App.updateMaxFirmasConfig('${uKey}', this.value, true)"
               onchange="App.updateMaxFirmasConfig('${uKey}', this.value, false)"
@@ -1827,7 +1837,7 @@ const App = {
               <span class="summary-label">MAX:</span>
               <input type="number" min="1" max="100" class="footer-max-firmas-input" 
                 id="footer-max-part-${uKey}" 
-                value="${maxPartConfig[uKey] || 5}" 
+                value="${this.safeNumVal(maxPartConfig[uKey] || 5)}" 
                 onfocus="this.select()"
                 oninput="App.updateMaxPartConfig('${uKey}', this.value, true)"
                 onchange="App.updateMaxPartConfig('${uKey}', this.value, false)"
@@ -1883,7 +1893,7 @@ const App = {
           <div class="gradebook-desc-col">
             <p class="page-desc">
               Control de evaluaciones • Periodo <b>${this.escapeHtml(course.periodo)}</b> • <span class="page-desc-units-tag">${numUnits} Unidades</span>
-              <span class="page-desc-units-tag" style="background: rgba(16, 185, 129, 0.1); color: #065f46; border-color: rgba(16, 185, 129, 0.25);">✓ Ponderación: ${(Number(weights.firmas)||0) + (Number(weights.examen)||0) + (Number(weights.asistencia)||0) + (Number(weights.participacion)||0)}%</span>
+              <span class="page-desc-units-tag" style="background: rgba(16, 185, 129, 0.1); color: #065f46; border-color: rgba(16, 185, 129, 0.25);">✓ Ponderación: ${(Number(weights.firmas) || 0) + (Number(weights.examen) || 0) + (Number(weights.asistencia) || 0) + (Number(weights.participacion) || 0)}%</span>
               ${showAsist ? ' • <span style="color: var(--uat-orange); font-weight: 600;">Asistencia (' + weights.asistencia + '%)</span>' : ''}
               ${showPart ? ' • <span style="color: var(--uat-orange); font-weight: 600;">Participación (' + weights.participacion + '%)</span>' : ''}
             </p>
@@ -2015,23 +2025,23 @@ const App = {
   },
 
   // 1.5 CONTROL DE ASISTENCIAS Y PARTICIPACIÓN (SÁBANA COMPLETA ESTILO EXCEL / NOTION)
-  setAttendanceUnit: function(unitNum) {
+  setAttendanceUnit: function (unitNum) {
     this.attendanceActiveUnit = Number(unitNum) || 1;
     this.attendanceActiveSessionId = null;
     this.render();
   },
 
-  setAttendanceMode: function(mode) {
+  setAttendanceMode: function (mode) {
     this.attendanceMode = mode;
     this.render();
   },
 
-  setAttendanceActiveSession: function(sessionId) {
+  setAttendanceActiveSession: function (sessionId) {
     this.attendanceActiveSessionId = sessionId;
     this.render();
   },
 
-  formatSessionDate: function(dateStr) {
+  formatSessionDate: function (dateStr) {
     if (!dateStr) return { dayName: "Clase", dayNum: "--", monthNum: "--" };
     const parts = dateStr.split("-");
     if (parts.length < 3) return { dayName: "Clase", dayNum: dateStr, monthNum: "" };
@@ -2146,7 +2156,7 @@ const App = {
   },
 
   // Generador automático de fechas oficiales de clase para el semestre
-  populateOfficialSemesterSessions: function(course, force = false) {
+  populateOfficialSemesterSessions: function (course, force = false) {
     if (!course) return false;
     if (!force && course.attendanceSessions && course.attendanceSessions.length > 0) {
       return false;
@@ -2267,7 +2277,7 @@ const App = {
     return true;
   },
 
-  syncOfficialCalendar: function(confirmOverwrite = false) {
+  syncOfficialCalendar: function (confirmOverwrite = false) {
     const course = this.getActiveCourse();
     if (!course) {
       this.showToast("⚠️ No hay materia activa seleccionada");
@@ -2279,10 +2289,10 @@ const App = {
 
     if (confirmOverwrite && course.attendanceSessions && course.attendanceSessions.length > 0) {
       const msg = `¿Deseas sincronizar y cargar las fechas oficiales del calendario UAT (${normPeriodo})?\n\n` +
-                  `• Se generarán las fechas hábiles de clase oficiales (Lunes a Viernes).\n` +
-                  `• Se excluirán los días inhábiles y feriados oficiales.\n` +
-                  `• Se remarcarán los días de Altas y Bajas y Pago de Ficha de Inscripción.\n\n` +
-                  `Nota: Se reemplazarán las columnas de fechas actuales por las oficiales.`;
+        `• Se generarán las fechas hábiles de clase oficiales (Lunes a Viernes).\n` +
+        `• Se excluirán los días inhábiles y feriados oficiales.\n` +
+        `• Se remarcarán los días de Altas y Bajas y Pago de Ficha de Inscripción.\n\n` +
+        `Nota: Se reemplazarán las columnas de fechas actuales por las oficiales.`;
       if (!confirm(msg)) {
         return;
       }
@@ -2299,7 +2309,7 @@ const App = {
   },
 
   // Deduplica y consolida sesiones de asistencia con la misma fecha para evitar columnas repetidas
-  deduplicateCourseAttendanceSessions: function(course) {
+  deduplicateCourseAttendanceSessions: function (course) {
     if (!course || !Array.isArray(course.attendanceSessions) || course.attendanceSessions.length <= 1) return;
 
     const records = course.records || [];
@@ -2370,7 +2380,7 @@ const App = {
     course.attendanceSessions = uniqueSessions;
   },
 
-  openOfficialCalendarModal: function() {
+  openOfficialCalendarModal: function () {
     const modal = document.getElementById("officialCalendarModal");
     if (!modal) return;
 
@@ -2391,12 +2401,12 @@ const App = {
     modal.classList.add("open");
   },
 
-  closeOfficialCalendarModal: function() {
+  closeOfficialCalendarModal: function () {
     const modal = document.getElementById("officialCalendarModal");
     if (modal) modal.classList.remove("open");
   },
 
-  renderOfficialCalendarView: function(calCfg) {
+  renderOfficialCalendarView: function (calCfg) {
     const holidayMap = {};
     (calCfg.diasInhabiles || []).forEach(h => {
       holidayMap[h.fecha] = h.motivo;
@@ -2557,7 +2567,7 @@ const App = {
     `;
   },
 
-  addAttendanceSession: function(customDate, customTopic) {
+  addAttendanceSession: function (customDate, customTopic) {
     const course = this.getActiveCourse();
     if (!course) return;
     if (!course.attendanceSessions) course.attendanceSessions = [];
@@ -2593,7 +2603,7 @@ const App = {
     this.showToast(`✅ Fecha ${newSession.fecha} (${newSession.tema}) agregada a la Sábana`);
   },
 
-  promptAddAttendanceDate: function() {
+  promptAddAttendanceDate: function () {
     const course = this.getActiveCourse();
     if (!course) return;
     const currentUnit = this.attendanceActiveUnit;
@@ -2622,7 +2632,7 @@ const App = {
     this.addAttendanceSession(cleanDate, inputTopic.trim());
   },
 
-  promptEditAttendanceDate: function(sessionId) {
+  promptEditAttendanceDate: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course || !course.attendanceSessions) return;
     const session = course.attendanceSessions.find(s => s.id === sessionId);
@@ -2640,12 +2650,12 @@ const App = {
     modal.classList.add("open");
   },
 
-  closeEditAttendanceModal: function() {
+  closeEditAttendanceModal: function () {
     const modal = document.getElementById("editAttendanceSessionModal");
     if (modal) modal.classList.remove("open");
   },
 
-  submitEditAttendanceSession: function() {
+  submitEditAttendanceSession: function () {
     const course = this.getActiveCourse();
     if (!course || !course.attendanceSessions) return;
     const sessionId = document.getElementById("editSessionId")?.value;
@@ -2664,7 +2674,7 @@ const App = {
     this.showToast("✅ Fecha de clase actualizada");
   },
 
-  deleteAttendanceSessionFromModal: function() {
+  deleteAttendanceSessionFromModal: function () {
     const sessionId = document.getElementById("editSessionId")?.value;
     if (sessionId) {
       this.closeEditAttendanceModal();
@@ -2672,7 +2682,7 @@ const App = {
     }
   },
 
-  deleteAttendanceSession: function(sessionId) {
+  deleteAttendanceSession: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course || !course.attendanceSessions) return;
     const idx = course.attendanceSessions.findIndex(s => s.id === sessionId);
@@ -2699,7 +2709,7 @@ const App = {
     this.showToast("🗑️ Sesión de clase eliminada.");
   },
 
-  updateAttendanceSessionMeta: function(sessionId, field, value) {
+  updateAttendanceSessionMeta: function (sessionId, field, value) {
     const course = this.getActiveCourse();
     if (!course || !course.attendanceSessions) return;
     const session = course.attendanceSessions.find(s => s.id === sessionId);
@@ -2708,7 +2718,7 @@ const App = {
     this.debouncedSave();
   },
 
-  markAllPresent: function(sessionId) {
+  markAllPresent: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course) return;
     const records = course.records || [];
@@ -2722,7 +2732,7 @@ const App = {
     this.showToast("⚡ Todos los alumnos marcados como Presentes (P)");
   },
 
-  exportAttendanceToExcel: function() {
+  exportAttendanceToExcel: function () {
     const course = this.getActiveCourse();
     if (!course) return;
     if (typeof Exporter !== "undefined" && Exporter.exportAttendanceToExcel) {
@@ -2731,7 +2741,7 @@ const App = {
   },
 
   // Interacción Reactiva en Celda de la Sábana
-  setAttendanceStatusDirect: function(recIndex, sessionId, newStatus) {
+  setAttendanceStatusDirect: function (recIndex, sessionId, newStatus) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[recIndex]) return;
     const rec = course.records[recIndex];
@@ -2747,13 +2757,14 @@ const App = {
     const unitSessions = (course.attendanceSessions || []).filter(s => s.unidad === currentUnit);
 
     // 1. Actualizar celda en el DOM (input o botón)
-    const inp = document.getElementById(`att-input-${recIndex}-${sessionId}`);
+    const domSid = this.sanitizeSessionId(sessionId);
+    const inp = document.getElementById(`att-input-${recIndex}-${domSid}`);
     if (inp) {
       inp.value = newStatus || '';
       inp.className = newStatus ? `att-grid-input att-status-${newStatus.toLowerCase()}` : `att-grid-input`;
       inp.setAttribute("title", newStatus ? `Estatus: ${newStatus} (P: Presente, F: Falta, R: Retardo, J: Justificado)` : `Sin registrar (Escribe P, F, R o J)`);
     }
-    const btn = document.getElementById(`att-btn-${recIndex}-${sessionId}`);
+    const btn = document.getElementById(`att-btn-${recIndex}-${domSid}`);
     if (btn) {
       btn.textContent = newStatus || '-';
       btn.className = newStatus ? `att-grid-badge att-status-${newStatus.toLowerCase()}` : `att-grid-badge`;
@@ -2772,7 +2783,7 @@ const App = {
 
     const totalMarked = p + f + r + j;
     const effectivePresent = p + (r * 0.5) + j;
-    const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : 100;
+    const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : null;
     const effectiveFaltas = f + Math.floor(r / 2);
 
     rec.asistencia = rec.asistencia || {};
@@ -2810,8 +2821,8 @@ const App = {
     if (elR) elR.textContent = r;
     if (elJ) elJ.textContent = j;
     if (elPct) {
-      elPct.textContent = `${pct}%`;
-      elPct.style.color = pct >= 80 ? 'var(--color-green)' : (pct >= 60 ? 'var(--color-orange)' : 'var(--color-red)');
+      elPct.textContent = pct !== null ? `${pct}%` : '-';
+      elPct.style.color = pct === null ? 'var(--text-tertiary)' : (pct >= 80 ? 'var(--color-green)' : (pct >= 60 ? 'var(--color-orange)' : 'var(--color-red)'));
     }
 
     if (elStatus) {
@@ -2838,7 +2849,7 @@ const App = {
       else if (st === 'F') { colMarkedCount++; }
     });
     const colPct = colMarkedCount > 0 ? Math.round((colPCount / colMarkedCount) * 100) : null;
-    const footCell = document.getElementById(`foot-stat-${sessionId}`);
+    const footCell = document.getElementById(`foot-stat-${domSid}`);
     if (footCell) {
       if (colMarkedCount > 0) {
         footCell.innerHTML = `<span class="att-foot-stat">${Math.round(colPCount)}/${colMarkedCount}</span><br><span class="att-foot-stat-pct">${colPct}%</span>`;
@@ -2851,17 +2862,18 @@ const App = {
     this.debouncedSave();
   },
 
-  handleAttendanceInputKeydown: function(event, recIndex, sessionId) {
+  handleAttendanceInputKeydown: function (event, recIndex, sessionId) {
     const key = event.key.toUpperCase();
     const course = this.getActiveCourse();
     if (!course) return;
     const unitSessions = (course.attendanceSessions || []).filter(s => s.unidad === this.attendanceActiveUnit);
     const sessionIdx = unitSessions.findIndex(s => s.id === sessionId);
+    const domSid = this.sanitizeSessionId(sessionId);
 
     // Navegación con Enter o Flecha Abajo (pasa al alumno siguiente en la misma columna)
     if (event.key === 'Enter' || event.key === 'ArrowDown') {
       event.preventDefault();
-      const nextInp = document.getElementById(`att-input-${recIndex + 1}-${sessionId}`);
+      const nextInp = document.getElementById(`att-input-${recIndex + 1}-${domSid}`);
       if (nextInp) {
         nextInp.focus();
         nextInp.select();
@@ -2872,7 +2884,7 @@ const App = {
     // Navegación con Flecha Arriba (pasa al alumno anterior en la misma columna)
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      const prevInp = document.getElementById(`att-input-${recIndex - 1}-${sessionId}`);
+      const prevInp = document.getElementById(`att-input-${recIndex - 1}-${domSid}`);
       if (prevInp) {
         prevInp.focus();
         prevInp.select();
@@ -2884,7 +2896,7 @@ const App = {
     if (event.key === 'ArrowRight' && sessionIdx !== -1 && sessionIdx < unitSessions.length - 1) {
       event.preventDefault();
       const nextSess = unitSessions[sessionIdx + 1];
-      const targetInp = document.getElementById(`att-input-${recIndex}-${nextSess.id}`);
+      const targetInp = document.getElementById(`att-input-${recIndex}-${this.sanitizeSessionId(nextSess.id)}`);
       if (targetInp) {
         targetInp.focus();
         targetInp.select();
@@ -2896,7 +2908,7 @@ const App = {
     if (event.key === 'ArrowLeft' && sessionIdx > 0) {
       event.preventDefault();
       const prevSess = unitSessions[sessionIdx - 1];
-      const targetInp = document.getElementById(`att-input-${recIndex}-${prevSess.id}`);
+      const targetInp = document.getElementById(`att-input-${recIndex}-${this.sanitizeSessionId(prevSess.id)}`);
       if (targetInp) {
         targetInp.focus();
         targetInp.select();
@@ -2929,7 +2941,7 @@ const App = {
     }
   },
 
-  handleAttendanceInput: function(inputEl, recIndex, sessionId) {
+  handleAttendanceInput: function (inputEl, recIndex, sessionId) {
     if (!inputEl) return;
     let val = (inputEl.value || '').trim().toUpperCase();
     val = val.replace(/[^PFRJ]/g, '');
@@ -2940,7 +2952,7 @@ const App = {
     this.setAttendanceStatusDirect(recIndex, sessionId, val);
   },
 
-  handleAttendanceInputBlur: function(inputEl, recIndex, sessionId) {
+  handleAttendanceInputBlur: function (inputEl, recIndex, sessionId) {
     if (!inputEl) return;
     const val = (inputEl.value || '').trim().toUpperCase();
     if (val !== '' && val !== 'P' && val !== 'F' && val !== 'R' && val !== 'J') {
@@ -2949,11 +2961,11 @@ const App = {
     }
   },
 
-  setStudentSessionStatus: function(recIndex, sessionId, status) {
+  setStudentSessionStatus: function (recIndex, sessionId, status) {
     this.setAttendanceStatusDirect(recIndex, sessionId, status);
   },
 
-  adjustStudentSessionPart: function(recIndex, sessionId, delta) {
+  adjustStudentSessionPart: function (recIndex, sessionId, delta) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[recIndex]) return;
     const rec = course.records[recIndex];
@@ -2967,7 +2979,7 @@ const App = {
     this.render();
   },
 
-  recalculateAttendanceForUnit: function(course, u) {
+  recalculateAttendanceForUnit: function (course, u) {
     const uKey = `u${u}`;
     const sessions = (course.attendanceSessions || []).filter(s => s.unidad === u);
     const totalSessions = sessions.length;
@@ -2987,6 +2999,7 @@ const App = {
       let rCount = 0;
       let jCount = 0;
       let partSum = 0;
+      let hasAnyPartDay = false;
 
       sessions.forEach(s => {
         const st = (rec.attendanceDays && rec.attendanceDays[s.id]) || '';
@@ -2995,24 +3008,27 @@ const App = {
         else if (st === 'R') rCount++;
         else if (st === 'J') jCount++;
 
-        if (rec.participationDays && rec.participationDays[s.id]) {
+        if (rec.participationDays && rec.participationDays[s.id] !== undefined && rec.participationDays[s.id] !== null && rec.participationDays[s.id] !== "") {
+          hasAnyPartDay = true;
           partSum += Number(rec.participationDays[s.id]) || 0;
         }
       });
 
       const effectivePresent = pCount + (rCount * 0.5) + jCount;
       const totalMarked = pCount + fCount + rCount + jCount;
-      const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : 100;
+      const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : null;
       const effectiveFaltas = fCount + Math.floor(rCount / 2);
 
       rec.asistencia[uKey] = pct;
       rec.faltas[uKey] = effectiveFaltas;
-      rec.participacion[uKey] = partSum;
+      if (hasAnyPartDay) {
+        rec.participacion[uKey] = partSum > 0 ? partSum : null;
+      }
       rec.asistenciaAuto[uKey] = true;
     });
   },
 
-  clearAttendanceInCurrentUnit: function() {
+  clearAttendanceInCurrentUnit: function () {
     const course = this.getActiveCourse();
     if (!course) return;
     const currentUnit = this.attendanceActiveUnit;
@@ -3031,7 +3047,7 @@ const App = {
     this.showToast(`🧹 Casillas de asistencia de la Unidad ${currentUnit} dejadas en blanco.`);
   },
 
-  clearAttendanceSession: function(sessionId) {
+  clearAttendanceSession: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course) return;
     (course.records || []).forEach(rec => {
@@ -3045,7 +3061,7 @@ const App = {
     this.showToast("🧹 Casillas de esta fecha dejadas en blanco.");
   },
 
-  saveQuickAttendance: function() {
+  saveQuickAttendance: function () {
     const course = this.getActiveCourse();
     if (!course) return;
     const u = this.attendanceActiveUnit;
@@ -3098,7 +3114,7 @@ const App = {
     this.showToast(`💾 Asistencias y faltas de Unidad ${u} sincronizadas con el Calificador.`);
   },
 
-  onQuickRowInput: function(idx) {
+  onQuickRowInput: function (idx) {
     const totalClasesInp = document.getElementById("quickTotalClassesInput");
     const totalClases = Math.max(1, Number(totalClasesInp?.value) || 10);
 
@@ -3124,7 +3140,7 @@ const App = {
     }
   },
 
-  renderAttendance: function(container) {
+  renderAttendance: function (container) {
     const course = this.getActiveCourse();
     if (!course) {
       this.renderEmptyGradebook(container);
@@ -3296,18 +3312,21 @@ const App = {
             badgeTagHtml = `<span class="att-header-badge-tag tag-limitebaja" title="Fecha límite institucional de Baja de Materias (${calHdrCfg.altasBajas.limiteBajaTxt})">⚠️ Límite Baja</span>`;
           }
 
+          const safeSid = this.escapeHtml(s.id);
+          const safeFecha = this.escapeHtml(s.fecha || '');
+
           dateColumnsHeaderHtml += `
-            <th class="${colClasses}" data-session-id="${s.id}" title="${this.escapeHtml(s.tema || 'Clase')} (${s.fecha})">
+            <th class="${colClasses}" data-session-id="${safeSid}" title="${this.escapeHtml(s.tema || 'Clase')} (${safeFecha})">
               <div class="att-header-cell">
                 <span class="att-header-dayname">${this.escapeHtml(dateInfo.dayName)}</span>
                 <span class="att-header-daynum">${this.escapeHtml(dateInfo.dayNum)}/${this.escapeHtml(dateInfo.monthNum)}</span>
                 ${badgeTagHtml}
                 ${!isAuditReadOnly ? `
                   <div class="att-header-actions">
-                    <button type="button" class="btn-att-hdr-action" title="Marcar a todos Presentes (P) en esta fecha" onclick="App.markAllPresent('${s.id}')">⚡</button>
-                    <button type="button" class="btn-att-hdr-action" title="Dejar en blanco todas las casillas de esta fecha" onclick="App.clearAttendanceSession('${s.id}')">🧹</button>
-                    <button type="button" class="btn-att-hdr-action" title="Editar fecha o tema" onclick="App.promptEditAttendanceDate('${s.id}')">✏️</button>
-                    <button type="button" class="btn-att-hdr-action btn-att-hdr-del" title="Eliminar esta fecha de clase" onclick="App.deleteAttendanceSession('${s.id}')">✕</button>
+                    <button type="button" class="btn-att-hdr-action" title="Marcar a todos Presentes (P) en esta fecha" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)">⚡</button>
+                    <button type="button" class="btn-att-hdr-action" title="Dejar en blanco todas las casillas de esta fecha" onclick="App.clearAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">🧹</button>
+                    <button type="button" class="btn-att-hdr-action" title="Editar fecha o tema" onclick="App.promptEditAttendanceDate(this.closest('[data-session-id]').dataset.sessionId)">✏️</button>
+                    <button type="button" class="btn-att-hdr-action btn-att-hdr-del" title="Eliminar esta fecha de clase" onclick="App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">✕</button>
                   </div>
                 ` : ''}
               </div>
@@ -3324,28 +3343,33 @@ const App = {
           // Celdas por Fecha
           let sessionCellsHtml = "";
           unitSessions.forEach(s => {
-            const st = (rec.attendanceDays && rec.attendanceDays[s.id]) || '';
+            const rawSt = (rec.attendanceDays && rec.attendanceDays[s.id]) || '';
+            const st = (rawSt === 'P' || rawSt === 'F' || rawSt === 'R' || rawSt === 'J') ? rawSt : '';
             if (st === 'P') p++;
             else if (st === 'F') f++;
             else if (st === 'R') r++;
             else if (st === 'J') j++;
 
+            const safeSid = this.escapeHtml(s.id);
+            const domSid = this.sanitizeSessionId(s.id);
+            const safeFecha = this.escapeHtml(s.fecha || '');
             const statusClass = st ? `att-status-${st.toLowerCase()}` : '';
             sessionCellsHtml += `
-              <td class="col-att-cell" data-rec-idx="${recIdx}" data-session-id="${s.id}" onclick="const inp = document.getElementById('att-input-${recIdx}-${s.id}'); if (inp && document.activeElement !== inp) inp.focus();">
+              <td class="col-att-cell" data-rec-idx="${recIdx}" data-session-id="${safeSid}" onclick="const inp = this.querySelector('input'); if (inp && document.activeElement !== inp) inp.focus();">
                 <input type="text" 
                   class="att-grid-input ${statusClass}" 
-                  id="att-input-${recIdx}-${s.id}"
+                  id="att-input-${recIdx}-${domSid}"
+                  data-session-id="${safeSid}"
                   value="${st}"
                   maxlength="1"
                   autocomplete="off"
                   spellcheck="false"
                   ${isAuditReadOnly ? 'readonly style="cursor: default;"' : ''}
-                  title="${this.escapeHtml(student.nombre)} | ${s.fecha}: ${st || 'Sin registrar'} (Escribe P, F, R o J)"
+                  title="${this.escapeHtml(student.nombre)} | ${safeFecha}: ${st || 'Sin registrar'} (Escribe P, F, R o J)"
                   onfocus="this.select()"
-                  onkeydown="App.handleAttendanceInputKeydown(event, ${recIdx}, '${s.id}')"
-                  oninput="App.handleAttendanceInput(this, ${recIdx}, '${s.id}')"
-                  onblur="App.handleAttendanceInputBlur(this, ${recIdx}, '${s.id}')"
+                  onkeydown="App.handleAttendanceInputKeydown(event, ${recIdx}, this.dataset.sessionId)"
+                  oninput="App.handleAttendanceInput(this, ${recIdx}, this.dataset.sessionId)"
+                  onblur="App.handleAttendanceInputBlur(this, ${recIdx}, this.dataset.sessionId)"
                 />
               </td>
             `;
@@ -3354,7 +3378,7 @@ const App = {
           // Métricas acumuladas del alumno
           const totalMarked = p + f + r + j;
           const effectivePresent = p + (r * 0.5) + j;
-          const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : 100;
+          const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectivePresent / totalMarked) * 100))) : null;
           const effectiveFaltas = f + Math.floor(r / 2);
           const semFaltas = this.getStudentSemesterFaltas(rec, course, currentUnit, effectiveFaltas);
           const faltasEvaluadas = isSemestre ? semFaltas : effectiveFaltas;
@@ -3371,9 +3395,10 @@ const App = {
             }
           }
 
-          let pctColor = "var(--color-green)";
-          if (pct < 60) pctColor = "var(--color-red)";
-          else if (pct < 80) pctColor = "var(--color-orange)";
+          let pctColor = "var(--text-tertiary)";
+          if (pct !== null) {
+            pctColor = pct < 60 ? "var(--color-red)" : (pct < 80 ? "var(--color-orange)" : "var(--color-green)");
+          }
 
           studentRowsHtml += `
             <tr class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
@@ -3391,7 +3416,7 @@ const App = {
               <td class="col-summary-num"><span id="row-j-${recIdx}">${j}</span></td>
               <td class="col-summary-pct">
                 <span id="row-pct-${recIdx}" class="summary-chip" style="font-weight: 700; color: ${pctColor};">
-                  ${pct}%
+                  ${pct !== null ? pct + '%' : '-'}
                 </span>
               </td>
               <td style="text-align: center;">
@@ -3419,17 +3444,18 @@ const App = {
           overallPresSum += colP;
           overallMarkedSum += colMarked;
           const colPct = colMarked > 0 ? Math.round((colP / colMarked) * 100) : null;
+          const domSid = this.sanitizeSessionId(s.id);
           footerCellsHtml += `
-            <td id="foot-stat-${s.id}" class="col-attendance-date" style="text-align: center;">
-              ${colMarked > 0 
-                ? `<span class="att-foot-stat">${Math.round(colP)}/${colMarked}</span><br><span class="att-foot-stat-pct">${colPct}%</span>` 
-                : `<span class="att-foot-stat" style="color: var(--text-tertiary); opacity: 0.6;">-</span>`
-              }
+            <td id="foot-stat-${domSid}" class="col-attendance-date" style="text-align: center;">
+              ${colMarked > 0
+              ? `<span class="att-foot-stat">${Math.round(colP)}/${colMarked}</span><br><span class="att-foot-stat-pct">${colPct}%</span>`
+              : `<span class="att-foot-stat" style="color: var(--text-tertiary); opacity: 0.6;">-</span>`
+            }
             </td>
           `;
         });
 
-        const overallPct = overallMarkedSum > 0 ? Math.round((overallPresSum / overallMarkedSum) * 100) : 100;
+        const overallPct = overallMarkedSum > 0 ? `${Math.round((overallPresSum / overallMarkedSum) * 100)}%` : '-';
 
         contentHtml = `
           <div class="attendance-table-info-bar" style="display: flex; align-items: center; justify-content: space-between; margin: 6px 0 4px 0; padding: 2px 4px; flex-wrap: wrap; gap: 8px;">
@@ -3471,7 +3497,7 @@ const App = {
                   </td>
                   ${footerCellsHtml}
                   <td colspan="4" style="text-align: center; font-size: 12px; font-weight: 600; color: var(--text-secondary);">Promedio U${currentUnit}:</td>
-                  <td style="text-align: center; font-weight: 800; color: var(--color-green); font-size: 13px;">${overallPct}%</td>
+                  <td style="text-align: center; font-weight: 800; color: var(--color-green); font-size: 13px;">${overallPct}</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -3496,12 +3522,13 @@ const App = {
       if (unitSessions.length > 0) {
         unitSessions.forEach((s, sIdx) => {
           const isCurrentSess = (s.id === this.attendanceActiveSessionId);
+          const safeSid = this.escapeHtml(s.id);
           sessionPillsHtml += `
-            <div class="session-pill ${isCurrentSess ? 'active' : ''}" onclick="App.setAttendanceActiveSession('${s.id}')">
+            <div class="session-pill ${isCurrentSess ? 'active' : ''}" data-session-id="${safeSid}" onclick="App.setAttendanceActiveSession(this.dataset.sessionId)">
               <span class="session-pill-date">${this.escapeHtml(s.fecha || '')}</span>
               <span class="session-pill-title">${this.escapeHtml(s.tema || `Clase ${sIdx + 1}`)}</span>
               ${!isAuditReadOnly ? `
-                <button type="button" class="btn-delete-session" title="Eliminar esta clase" onclick="event.stopPropagation(); App.deleteAttendanceSession('${s.id}')">✕</button>
+                <button type="button" class="btn-delete-session" title="Eliminar esta clase" onclick="event.stopPropagation(); App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">✕</button>
               ` : ''}
             </div>
           `;
@@ -3531,7 +3558,9 @@ const App = {
 
         const totalMarked = countP + countF + countR + countJ;
         const effectivePres = countP + (countR * 0.5) + countJ;
-        const classPct = totalMarked > 0 ? Math.round((effectivePres / totalMarked) * 100) : 100;
+        const classPct = totalMarked > 0 ? `${Math.round((effectivePres / totalMarked) * 100)}%` : '-';
+        const safeActiveSid = this.escapeHtml(activeSession.id);
+        const safeActiveFecha = this.escapeHtml(activeSession.fecha || '');
 
         let studentsRowsHtml = "";
         records.forEach((rec, recIdx) => {
@@ -3540,7 +3569,8 @@ const App = {
           const partCount = (rec.participationDays && Number(rec.participationDays[activeSession.id])) || 0;
 
           const unitFaltas = (rec.faltas && rec.faltas[uKey] !== undefined) ? Number(rec.faltas[uKey]) : 0;
-          const unitPct = (rec.asistencia && rec.asistencia[uKey] !== undefined) ? Number(rec.asistencia[uKey]) : 100;
+          const hasUnitPct = rec.asistencia && rec.asistencia[uKey] !== undefined && rec.asistencia[uKey] !== null && rec.asistencia[uKey] !== "";
+          const unitPctText = hasUnitPct ? `${this.safeNumVal(rec.asistencia[uKey])}%` : '-';
           const semFaltas = this.getStudentSemesterFaltas(rec, course);
           const faltasEvaluadas = isSemestre ? semFaltas : unitFaltas;
           const isExceeded = limiteFaltasActivo && consecuenciaActiva && (faltasEvaluadas > maxFaltas);
@@ -3558,24 +3588,24 @@ const App = {
               <td class="col-matricula" style="width: 130px; font-weight: 600;">${this.escapeHtml(rec.matricula)}</td>
               <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
               <td style="width: 220px; text-align: center;">
-                <div class="attendance-pills-group">
+                <div class="attendance-pills-group" data-session-id="${safeActiveSid}">
                   <button type="button" class="btn-att-pill att-p ${status === 'P' ? 'active' : ''}" 
-                    title="Presente" onclick="App.setStudentSessionStatus(${recIdx}, '${activeSession.id}', 'P')">P</button>
+                    title="Presente" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'P')">P</button>
                   <button type="button" class="btn-att-pill att-f ${status === 'F' ? 'active' : ''}" 
-                    title="Falta" onclick="App.setStudentSessionStatus(${recIdx}, '${activeSession.id}', 'F')">F</button>
+                    title="Falta" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'F')">F</button>
                   <button type="button" class="btn-att-pill att-r ${status === 'R' ? 'active' : ''}" 
-                    title="Retardo (0.5 falta)" onclick="App.setStudentSessionStatus(${recIdx}, '${activeSession.id}', 'R')">R</button>
+                    title="Retardo (0.5 falta)" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'R')">R</button>
                   <button type="button" class="btn-att-pill att-j ${status === 'J' ? 'active' : ''}" 
-                    title="Justificado" onclick="App.setStudentSessionStatus(${recIdx}, '${activeSession.id}', 'J')">J</button>
+                    title="Justificado" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'J')">J</button>
                 </div>
               </td>
               <td style="width: 140px; text-align: center;">
-                <div class="part-stepper-control">
-                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, '${activeSession.id}', -1)" title="Restar participación" ${partCount <= 0 ? 'disabled' : ''}>−</button>
+                <div class="part-stepper-control" data-session-id="${safeActiveSid}">
+                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, -1)" title="Restar participación" ${partCount <= 0 ? 'disabled' : ''}>−</button>
                   <span class="part-count-badge ${partCount > 0 ? 'has-parts' : ''}">
                     ${partCount > 0 ? partCount : '0'}
                   </span>
-                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, '${activeSession.id}', 1)" title="Sumar participación">+</button>
+                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 1)" title="Sumar participación">+</button>
                 </div>
               </td>
               <td style="width: 180px; text-align: right;">
@@ -3584,7 +3614,7 @@ const App = {
                     ${badgePrefix}${unitFaltas} faltas${isSemestre ? ` (Sem: ${semFaltas})` : ''}
                   </span>
                   <span class="summary-chip" style="min-width: 50px; text-align: center;">
-                    <b>${unitPct}%</b>
+                    <b>${unitPctText}</b>
                   </span>
                 </div>
               </td>
@@ -3603,18 +3633,18 @@ const App = {
             </div>
           </div>
 
-          <div class="session-active-card">
+          <div class="session-active-card" data-session-id="${safeActiveSid}">
             <div class="session-meta-inputs">
               <div class="meta-field">
                 <label>Fecha:</label>
-                <input type="date" class="form-control form-control-sm" value="${activeSession.fecha || ''}" 
-                  onchange="App.updateAttendanceSessionMeta('${activeSession.id}', 'fecha', this.value)" />
+                <input type="date" class="form-control form-control-sm" value="${safeActiveFecha}" 
+                  onchange="App.updateAttendanceSessionMeta(this.closest('[data-session-id]').dataset.sessionId, 'fecha', this.value)" />
               </div>
               <div class="meta-field" style="flex: 1; min-width: 180px;">
                 <label>Tema de Clase:</label>
                 <input type="text" class="form-control form-control-sm" placeholder="Tema visto hoy (opcional)" 
                   value="${this.escapeHtml(activeSession.tema || '')}" 
-                  onchange="App.updateAttendanceSessionMeta('${activeSession.id}', 'tema', this.value)" />
+                  onchange="App.updateAttendanceSessionMeta(this.closest('[data-session-id]').dataset.sessionId, 'tema', this.value)" />
               </div>
             </div>
 
@@ -3623,11 +3653,11 @@ const App = {
               <span class="stat-pill-f"><b>${countF}</b> Faltas</span>
               <span class="stat-pill-r"><b>${countR}</b> Retardos</span>
               <span class="stat-pill-j"><b>${countJ}</b> Justificados</span>
-              <span class="stat-pill-pct"><b>${classPct}%</b> Asistencia Hoy</span>
+              <span class="stat-pill-pct"><b>${classPct}</b> Asistencia Hoy</span>
             </div>
 
             <div class="session-actions-right">
-              <button class="btn btn-sm btn-default" onclick="App.markAllPresent('${activeSession.id}')" title="Marcar a todos con Presente (P)">
+              <button class="btn btn-sm btn-default" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)" title="Marcar a todos con Presente (P)">
                 ⚡ Marcar Todos Presentes
               </button>
             </div>
@@ -3691,11 +3721,11 @@ const App = {
             <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
             <td style="width: 100px; text-align: center;">
               <input type="number" min="0" max="100" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
-                value="${numA}" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+                value="${this.safeNumVal(numA)}" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 90px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-faltas-${recIdx}" class="cell-input ${isExceeded ? 'cell-sd-text' : ''}" style="text-align: center; font-weight: 600;"
-                value="${fVal}" placeholder="0" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+                value="${this.safeNumVal(fVal)}" placeholder="0" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 80px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-ret-${recIdx}" class="cell-input" style="text-align: center;" 
@@ -3707,12 +3737,12 @@ const App = {
             </td>
             <td style="width: 90px; text-align: center;">
               <span id="quick-preview-pct-${recIdx}" class="summary-chip" style="font-weight: 700;">
-                ${aVal !== "" ? aVal + '%' : '100%'}
+                ${aVal !== "" && aVal !== null ? this.safeNumVal(aVal) + '%' : '-'}
               </span>
             </td>
             <td style="width: 100px; text-align: center;">
               <input type="number" min="0" max="999" id="quick-part-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600; color: var(--uat-orange);" 
-                value="${pVal}" placeholder="0" onfocus="this.select()" />
+                value="${this.safeNumVal(pVal)}" placeholder="0" onfocus="this.select()" />
             </td>
             <td style="width: 120px; text-align: center;">
               ${statusBadgeHtml}
@@ -3727,7 +3757,7 @@ const App = {
             <div style="display: flex; align-items: center; gap: 6px;">
               <label style="font-size: 12.5px; font-weight: 600; color: var(--text-secondary);">Total de Clases Impartidas en Unidad ${currentUnit}:</label>
               <input type="number" min="1" max="100" id="quickTotalClassesInput" class="form-control" style="width: 70px; text-align: center; font-weight: 700;" 
-                value="${totalClases}" />
+                value="${this.safeNumVal(totalClases)}" />
             </div>
             <p style="font-size: 11.5px; color: var(--text-tertiary); margin: 0;">
               Captura las faltas y asistencias de tu lista en papel. El porcentaje (%) se recalculará automáticamente.
@@ -3835,10 +3865,10 @@ const App = {
 
         <!-- Tira Oficial UAT 2026: Días de Clase, Pago de Ficha de Inscripción y Altas y Bajas -->
         ${(() => {
-          const normSem = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
-          const calInfo = this.UAT_CALENDAR_2026[normSem] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
-          const totalSessionsInCourse = (course.attendanceSessions || []).length;
-          return `
+        const normSem = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
+        const calInfo = this.UAT_CALENDAR_2026[normSem] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+        const totalSessionsInCourse = (course.attendanceSessions || []).length;
+        return `
             <div class="uat-calendar-strip">
               <div class="uat-cal-strip-info">
                 <span class="uat-cal-icon">🏛️</span>
@@ -3869,7 +3899,7 @@ const App = {
               </div>
             </div>
           `;
-        })()}
+      })()}
 
         <!-- Fila 3: Selector de Unidad, Leyenda y Modos -->
         <div class="attendance-controls-row">
@@ -3910,9 +3940,9 @@ const App = {
   },
 
   // 2. VISTA DE DIRECTORIO MAESTRO DE ALUMNOS (BASE DE DATOS RELACIONAL)
-  renderDirectory: function(container) {
+  renderDirectory: function (container) {
     const students = this.data.students || [];
-    
+
     let rowsHtml = "";
     students.forEach((s, idx) => {
       const escMat = this.escapeHtml(s.matricula || "");
@@ -3996,7 +4026,7 @@ const App = {
   },
 
   // 3. VISTA DE PUBLICACIÓN EN TEAMS
-  renderTeamsPublication: function(container) {
+  renderTeamsPublication: function (container) {
     const course = this.getActiveCourse();
     if (!course) {
       this.renderEmptyGradebook(container);
@@ -4094,7 +4124,7 @@ const App = {
   },
 
   // 4. VISTA DE CONFIGURACIÓN & FÓRMULAS
-  renderConfig: function(container) {
+  renderConfig: function (container) {
     const course = this.getActiveCourse();
     if (!course) {
       this.renderEmptyGradebook(container);
@@ -4160,7 +4190,7 @@ const App = {
   },
 
   // BLOQUEO Y CONGELAMIENTO DE UNIDADES (PROTECCIÓN CONTRA CAMBIOS ACCIDENTALES)
-  toggleUnitLock: function(uKey) {
+  toggleUnitLock: function (uKey) {
     if (this.isSupervising) {
       this.showToast("⚠️ Modo Supervisión: No tienes autorización para alterar bloqueos de otro docente.", "warning");
       return;
@@ -4181,7 +4211,7 @@ const App = {
   },
 
   // ACCIONES Y ACTUALIZACIONES QUIRÚRGICAS DE DATOS (ULTRA FLUIDEZ < 1MS)
-  _resolveRecord: function(identifier, course) {
+  _resolveRecord: function (identifier, course) {
     if (!course || !course.records) return { rec: null, idx: -1 };
     let idx = -1;
     if (typeof identifier === "number") {
@@ -4193,7 +4223,7 @@ const App = {
     return { rec, idx };
   },
 
-  updateFirmas: function(identifier, uKey, val) {
+  updateFirmas: function (identifier, uKey, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4220,7 +4250,7 @@ const App = {
     }
   },
 
-  updateExamen: function(identifier, uKey, val) {
+  updateExamen: function (identifier, uKey, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4247,7 +4277,7 @@ const App = {
     }
   },
 
-  updateAsistencia: function(identifier, uKey, val) {
+  updateAsistencia: function (identifier, uKey, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4271,12 +4301,18 @@ const App = {
       // Si el maestro edita manualmente, quitar la marca de sincronización automática pura
       if (rec.asistenciaAuto) rec.asistenciaAuto[uKey] = false;
       this.updateStudentRowView(idx, 'asistencia', uKey, rec.asistencia[uKey]);
+      const uNum = Number(uKey.replace('u', ''));
+      const calcsCheck = this.calculateStudentGrades(rec, course);
+      if (calcsCheck.asistenciaPerdidaU && calcsCheck.asistenciaPerdidaU[uNum]) {
+        const fCount = (calcsCheck.faltasU && calcsCheck.faltasU[uNum]) || 0;
+        this.showToast(`⚠️ Este alumno tiene ${fCount} falta(s) y excede el límite: su asistencia aporta 0 pts hasta justificar faltas en Asistencias.`, "warning");
+      }
       this.updateSummaryStats();
       this.debouncedSave();
     }
   },
 
-  updateParticipacion: function(identifier, uKey, val) {
+  updateParticipacion: function (identifier, uKey, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4303,7 +4339,7 @@ const App = {
     }
   },
 
-  updateProyecto: function(identifier, val) {
+  updateProyecto: function (identifier, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4324,7 +4360,7 @@ const App = {
     }
   },
 
-  updatePuntosExtra: function(identifier, val) {
+  updatePuntosExtra: function (identifier, val) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para capturar notas.", "warning");
       return;
@@ -4342,7 +4378,7 @@ const App = {
   },
 
   // Actualización quirúrgica de una fila sin tocar el resto del DOM
-  updateStudentRowView: function(identifier, field, uKey, val) {
+  updateStudentRowView: function (identifier, field, uKey, val) {
     const course = this.getActiveCourse();
     const { rec, idx: recIdx } = this._resolveRecord(identifier, course);
     if (!rec || recIdx === -1) return;
@@ -4388,9 +4424,11 @@ const App = {
       if (ring) {
         const numVal = val !== "" && val !== null ? Number(val) : null;
         if (numVal !== null) {
-          const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[uKey.replace('u', '')]);
+          const uNum = uKey.replace('u', '');
+          const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[uNum]);
+          const isAsistPerdida = !!(calcs.asistenciaPerdidaU && calcs.asistenciaPerdidaU[uNum]);
           let ringColor = "var(--color-green)";
-          if (isSd || numVal < 60) ringColor = "var(--color-red)";
+          if (isSd || isAsistPerdida || numVal < 60) ringColor = "var(--color-red)";
           else if (numVal < 80) ringColor = "var(--color-orange)";
 
           const pct = Math.min(100, Math.max(0, numVal));
@@ -4433,7 +4471,9 @@ const App = {
       const evalVal = calcs.evalU[u];
       const hasEval = evalVal !== null && evalVal !== undefined;
       const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]);
-      const displayVal = isSd ? "SD" : (hasEval ? evalVal : "-");
+      const displayVal = isSd
+        ? (calcs.esReprobarCero ? "SD (0)" : (hasEval ? `SD (${evalVal})` : "SD"))
+        : (hasEval ? evalVal : "-");
 
       if (valEl) {
         valEl.textContent = displayVal;
@@ -4495,7 +4535,7 @@ const App = {
   },
 
   // Actualización quirúrgica de las estadísticas del pie de tabla
-  updateSummaryStats: function() {
+  updateSummaryStats: function () {
     const course = this.getActiveCourse();
     const stats = this.calculateCourseStats(course);
     const maxFirmasConfig = course.firmasMaxConfig || {};
@@ -4512,13 +4552,16 @@ const App = {
       const avgExEl = document.getElementById(`stat-avg-exam-${uK}`);
       if (avgExEl) avgExEl.textContent = stats.avgExamenes[uK];
 
+      const avgAsistEl = document.getElementById(`stat-avg-asist-${uK}`);
+      if (avgAsistEl) avgAsistEl.textContent = (stats.avgAsistencia[uK] || 0) + '%';
+
       const avgEvEl = document.getElementById(`stat-avg-eval-${uK}`);
       if (avgEvEl) avgEvEl.textContent = stats.avgEvaluaciones[u];
     }
   },
 
   // Navegación ágil con teclado tipo Excel (Enter, flecha arriba y flecha abajo)
-  handleCellKeydown: function(event, input) {
+  handleCellKeydown: function (event, input) {
     if (event.key === 'Enter' || event.key === 'ArrowDown') {
       event.preventDefault();
       const tr = input.closest('tr');
@@ -4560,7 +4603,7 @@ const App = {
     }
   },
 
-  updateMatricula: function(recordIndex, newMatricula) {
+  updateMatricula: function (recordIndex, newMatricula) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar matrículas.", "warning");
       return;
@@ -4573,7 +4616,7 @@ const App = {
     }
   },
 
-  addNewStudentToCourse: function() {
+  addNewStudentToCourse: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para inscribir alumnos.", "warning");
       return;
@@ -4591,7 +4634,7 @@ const App = {
     this.showToast("Fila añadida. Escribe la matrícula para enlazar al alumno.");
   },
 
-  deleteRecord: function(identifier) {
+  deleteRecord: function (identifier) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para quitar alumnos.", "warning");
       return;
@@ -4635,7 +4678,7 @@ const App = {
   },
 
   // Gestión del Directorio Maestro con propagación en cascada de matrículas
-  updateDirectoryStudent: function(index, field, value) {
+  updateDirectoryStudent: function (index, field, value) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría: Directorio en Modo Solo Lectura.", "warning");
       return;
@@ -4666,7 +4709,7 @@ const App = {
     }
   },
 
-  addEmptyStudentToDirectory: function() {
+  addEmptyStudentToDirectory: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría: Directorio en Modo Solo Lectura.", "warning");
       return;
@@ -4682,7 +4725,7 @@ const App = {
     this.showToast("Nuevo alumno agregado a la Base Maestra.");
   },
 
-  deleteDirectoryStudent: function(identifier) {
+  deleteDirectoryStudent: function (identifier) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría: Directorio en Modo Solo Lectura.", "warning");
       return;
@@ -4698,7 +4741,7 @@ const App = {
       const student = this.data.students[idx];
       const studentName = student.nombre || student.matricula;
       const isPlaceholder = !student.nombre || student.nombre === "NOMBRE APELLIDO PATERNO MATERNO";
-      
+
       // Confirmación obligatoria para evitar borrado accidental en base maestra
       if (!isPlaceholder && !confirm(`¿Estás seguro de que deseas eliminar al alumno "${studentName}" (${student.matricula}) del directorio maestro? Esta acción afectará la relación Rollup con las materias.`)) {
         return;
@@ -4726,15 +4769,15 @@ const App = {
   _tempManageMaxFirmas: {},
   _tempManageMaxPart: {},
 
-  openMaxFirmasModal: function() {
+  openMaxFirmasModal: function () {
     this.openManageCourseModal();
   },
 
-  openMaxPartModal: function() {
+  openMaxPartModal: function () {
     this.openManageCourseModal();
   },
 
-  updateMaxFirmasConfig: function(uKey, val, isLiveInput = false) {
+  updateMaxFirmasConfig: function (uKey, val, isLiveInput = false) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar metas.", "warning");
       return;
@@ -4774,7 +4817,7 @@ const App = {
     }
   },
 
-  updateMaxPartConfig: function(uKey, val, isLiveInput = false) {
+  updateMaxPartConfig: function (uKey, val, isLiveInput = false) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar metas.", "warning");
       return;
@@ -4819,7 +4862,7 @@ const App = {
   // =========================================================================
   currentMobileStudentIndex: -1,
 
-  openStudentMobileModal: function(index) {
+  openStudentMobileModal: function (index) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[index]) return;
 
@@ -4830,13 +4873,13 @@ const App = {
     if (modal) modal.classList.add("open");
   },
 
-  closeStudentMobileModal: function() {
+  closeStudentMobileModal: function () {
     const modal = document.getElementById("studentDetailMobileModal");
     if (modal) modal.classList.remove("open");
     this.currentMobileStudentIndex = -1;
   },
 
-  navigateMobileStudent: function(direction) {
+  navigateMobileStudent: function (direction) {
     const course = this.getActiveCourse();
     if (!course || !course.records || course.records.length === 0) return;
 
@@ -4848,7 +4891,7 @@ const App = {
     this.renderStudentMobileModal(newIdx);
   },
 
-  renderStudentMobileModal: function(index) {
+  renderStudentMobileModal: function (index) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[index]) return;
 
@@ -4894,7 +4937,9 @@ const App = {
 
       const uGrade = calcs.evalU[u];
       const hasUGrade = uGrade !== null && uGrade !== undefined;
-      const displayUGrade = isSd ? "SD" : (hasUGrade ? uGrade : "-");
+      const displayUGrade = isSd
+        ? (calcs.esReprobarCero ? "SD (0)" : (hasUGrade ? `SD (${uGrade})` : "SD"))
+        : (hasUGrade ? uGrade : "-");
 
       let badgeColor = "var(--color-green)";
       let badgeBg = "var(--color-green-bg)";
@@ -4918,7 +4963,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Firmas (Meta: ${maxF})</label>
               <input type="number" inputmode="numeric" min="0" max="99" class="mobile-grade-input ${isLocked ? 'cell-locked' : ''}" 
-                value="${fVal}" placeholder="0"
+                value="${this.safeNumVal(fVal)}" placeholder="0"
                 ${isLocked || (this.isSupervising && !this.supervisionEditMode) ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -4927,7 +4972,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Examen (0 a 100)</label>
               <input type="number" inputmode="decimal" min="0" max="100" class="mobile-grade-input ${isLocked ? 'cell-locked' : ''}" 
-                value="${eVal}" placeholder="0"
+                value="${this.safeNumVal(eVal)}" placeholder="0"
                 ${isLocked || (this.isSupervising && !this.supervisionEditMode) ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -4937,7 +4982,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Asistencia (%) ${faltas > 0 || isAsistPerdida ? `<span class="badge-faltas ${isSd ? 'badge-faltas-sd' : (isAsistPerdida ? 'badge-faltas-loss' : '')}">${isSd ? '⛔ SD ' : (isAsistPerdida ? '⚠️ 0pts ' : '')}${faltas}f</span>` : ''}</label>
               <input type="number" inputmode="numeric" min="0" max="100" class="mobile-grade-input ${isLocked ? 'cell-locked' : ''} ${isSd ? 'cell-sd-text' : (isAsistPerdida ? 'cell-sd-text' : '')}"
-                value="${aVal}" placeholder="-"
+                value="${this.safeNumVal(aVal)}" placeholder="-"
                 ${isLocked || (this.isSupervising && !this.supervisionEditMode) ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -4948,7 +4993,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Participación</label>
               <input type="number" inputmode="numeric" min="0" max="999" class="mobile-grade-input ${isLocked ? 'cell-locked' : ''}" 
-                value="${pVal}" placeholder="-"
+                value="${this.safeNumVal(pVal)}" placeholder="-"
                 ${isLocked || (this.isSupervising && !this.supervisionEditMode) ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -4987,7 +5032,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Proyecto Final (0 a 100)</label>
               <input type="number" inputmode="decimal" min="0" max="100" class="mobile-grade-input" 
-                value="${rec.proyecto ?? ''}" placeholder="0"
+                value="${this.safeNumVal(rec.proyecto)}" placeholder="0"
                 ${this.isSupervising && !this.supervisionEditMode ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -4996,7 +5041,7 @@ const App = {
             <div class="student-mobile-input-field">
               <label>Puntos Extra (+5 c/u)</label>
               <input type="number" inputmode="numeric" min="0" max="10" class="mobile-grade-input" 
-                value="${rec.puntosExtra || 0}" placeholder="0"
+                value="${this.safeNumVal(rec.puntosExtra || 0)}" placeholder="0"
                 ${this.isSupervising && !this.supervisionEditMode ? 'readonly' : ''}
                 onfocus="this.select()"
                 onblur="App.handleCellBlur(this)"
@@ -5027,7 +5072,7 @@ const App = {
     `;
   },
 
-  updateMobileStudentModalView: function(index) {
+  updateMobileStudentModalView: function (index) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[index]) return;
 
@@ -5041,7 +5086,8 @@ const App = {
       const uGrade = calcs.evalU[u];
       const hasUGrade = uGrade !== null && uGrade !== undefined;
       const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]);
-      const displayUGrade = isSd ? "SD" : (hasUGrade ? uGrade : "-");
+      const sdLabel = calcs.esReprobarCero ? "⛔ SD (0)" : (hasUGrade ? `⛔ SD (${uGrade})` : "⛔ SD");
+      const displayUGrade = hasUGrade ? uGrade : "-";
 
       let badgeColor = "var(--color-green)";
       let badgeBg = "var(--color-green-bg)";
@@ -5058,7 +5104,7 @@ const App = {
       if (badgeEl) {
         badgeEl.style.color = badgeColor;
         badgeEl.style.background = badgeBg;
-        badgeEl.textContent = isSd ? "⛔ SD" : (isAsistPerdida ? `Nota: ${displayUGrade} (Sin Asist)` : `Nota: ${displayUGrade}`);
+        badgeEl.textContent = isSd ? sdLabel : (isAsistPerdida ? `Nota: ${displayUGrade} (Sin Asist)` : `Nota: ${displayUGrade}`);
       }
     }
 
@@ -5088,7 +5134,7 @@ const App = {
   },
 
   // Filtrado instantáneo en vivo (DOM Directo sin destruir la tabla)
-  handleSearch: function(term) {
+  handleSearch: function (term) {
     this.searchTerm = (term || "").trim().toLowerCase();
     const rows = document.querySelectorAll("#gradebookTableBody tr[data-search]");
     let visibleCount = 0;
@@ -5107,7 +5153,7 @@ const App = {
   },
 
   // Búsqueda individual de alumno (Para Teams / Proyector)
-  lookupStudent: function() {
+  lookupStudent: function () {
     const input = document.getElementById("matriculaLookupInput");
     const resultDiv = document.getElementById("studentLookupResult");
     if (!input || !resultDiv) return;
@@ -5149,20 +5195,20 @@ const App = {
 
         <div style="display: grid; grid-template-columns: repeat(${lookupUnits}, 1fr); gap: 8px; text-align: center; margin: 16px 0; background: var(--bg-secondary); padding: 10px; border-radius: 6px;">
           ${lookupUnitIndices.map(u => {
-            const ev = calcs.evalU[u];
-            const hasEv = ev !== null && ev !== undefined;
-            const evColor = hasEv ? (ev >= 70 ? 'var(--color-green)' : (ev >= 60 ? 'var(--color-orange)' : 'var(--color-red)')) : 'var(--text-tertiary)';
-            const evDisplay = hasEv ? ev : '-';
-            const fVal = (rec.firmas && rec.firmas[`u${u}`] !== null && rec.firmas[`u${u}`] !== undefined && rec.firmas[`u${u}`] !== "") ? rec.firmas[`u${u}`] : '-';
-            const eVal = (rec.examenes && rec.examenes[`u${u}`] !== null && rec.examenes[`u${u}`] !== undefined && rec.examenes[`u${u}`] !== "") ? rec.examenes[`u${u}`] : '-';
-            return `
+      const ev = calcs.evalU[u];
+      const hasEv = ev !== null && ev !== undefined;
+      const evColor = hasEv ? (ev >= 70 ? 'var(--color-green)' : (ev >= 60 ? 'var(--color-orange)' : 'var(--color-red)')) : 'var(--text-tertiary)';
+      const evDisplay = hasEv ? ev : '-';
+      const fVal = (rec.firmas && rec.firmas[`u${u}`] !== null && rec.firmas[`u${u}`] !== undefined && rec.firmas[`u${u}`] !== "") ? rec.firmas[`u${u}`] : '-';
+      const eVal = (rec.examenes && rec.examenes[`u${u}`] !== null && rec.examenes[`u${u}`] !== undefined && rec.examenes[`u${u}`] !== "") ? rec.examenes[`u${u}`] : '-';
+      return `
               <div>
                 <div style="font-size: 10.5px; color: var(--text-tertiary);">U${u}</div>
                 <div style="font-size: 14px; font-weight: bold; color: ${evColor};">${evDisplay}</div>
                 <div style="font-size: 10px; color: var(--text-secondary);">${fVal} f / ${eVal} ex</div>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </div>
 
         <div style="font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between;">
@@ -5174,23 +5220,23 @@ const App = {
   },
 
   // Exportar Excel configurado para Teams
-  triggerTeamsExcelExport: function() {
+  triggerTeamsExcelExport: function () {
     const includeNames = document.getElementById("teamsIncludeNames")?.checked ?? true;
     Exporter.exportToExcel(this.getActiveCourse(), this.getStudentsMap(), "teams", { includeNames });
   },
 
   // Importación masiva desde texto copiado de Excel / Teams
-  openBulkImportModal: function() {
+  openBulkImportModal: function () {
     const modal = document.getElementById("bulkImportModal");
     if (modal) modal.classList.add("open");
   },
 
-  closeBulkImportModal: function() {
+  closeBulkImportModal: function () {
     const modal = document.getElementById("bulkImportModal");
     if (modal) modal.classList.remove("open");
   },
 
-  processBulkImport: function() {
+  processBulkImport: function () {
     const text = document.getElementById("bulkImportTextarea")?.value;
     if (!text || !text.trim()) {
       alert("Por favor pega la lista de alumnos.");
@@ -5241,20 +5287,20 @@ const App = {
   },
 
   // Copia de seguridad JSON
-  downloadBackup: async function() {
+  downloadBackup: async function () {
     const jsonStr = JSON.stringify(this.data, null, 2);
     const filename = `Respaldo_Calificaciones_${MathEngine.getLocalDateISO()}.json`;
     await Exporter.saveFileSafe(
-      jsonStr, 
-      filename, 
-      'application/json', 
-      'Copia de Seguridad JSON (*.json)', 
+      jsonStr,
+      filename,
+      'application/json',
+      'Copia de Seguridad JSON (*.json)',
       '.json'
     );
   },
 
   // Sanitizador puro de respaldos (preserva asistencias, sesiones, ponderaciones, límites y fechas)
-  sanitizeBackupPayload: function(parsed) {
+  sanitizeBackupPayload: function (parsed) {
     if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.courses)) {
       return null;
     }
@@ -5262,6 +5308,45 @@ const App = {
     const cloneObj = (obj, fallback = {}) => (obj && typeof obj === 'object' && !Array.isArray(obj))
       ? JSON.parse(JSON.stringify(obj))
       : fallback;
+
+    const cleanNumMap = (obj, fallback = {}) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return fallback;
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        const v = obj[k];
+        if (v === null || v === undefined || v === '') {
+          out[k] = null;
+        } else {
+          const n = Number(v);
+          if (Number.isFinite(n)) out[k] = n;
+        }
+      });
+      return out;
+    };
+
+    const cleanAttendanceDays = (obj) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        const mark = String(obj[k] || '').trim().toUpperCase();
+        if (mark === 'P' || mark === 'F' || mark === 'R' || mark === 'J') {
+          out[this.sanitizeSessionId(k)] = mark;
+        }
+      });
+      return out;
+    };
+
+    const cleanParticipationDays = (obj) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        const n = Number(obj[k]);
+        if (Number.isFinite(n) && n >= 0) {
+          out[this.sanitizeSessionId(k)] = n;
+        }
+      });
+      return out;
+    };
 
     const cleanStudents = parsed.students.filter(s => s && typeof s === 'object').map(s => ({
       matricula: String(s.matricula || '').trim(),
@@ -5277,42 +5362,46 @@ const App = {
       aula: c.aula ? String(c.aula).trim() : undefined,
       unidadesCount: Number(c.unidadesCount) || 5,
       lockedUnits: cloneObj(c.lockedUnits, {}),
-      firmasMaxConfig: cloneObj(c.firmasMaxConfig, { u1: 10, u2: 10, u3: 10, u4: 10, u5: 10 }),
-      participacionMaxConfig: cloneObj(c.participacionMaxConfig, { u1: 5, u2: 5, u3: 5, u4: 5, u5: 5 }),
+      firmasMaxConfig: cleanNumMap(c.firmasMaxConfig, { u1: 10, u2: 10, u3: 10, u4: 10, u5: 10 }),
+      participacionMaxConfig: cleanNumMap(c.participacionMaxConfig, { u1: 5, u2: 5, u3: 5, u4: 5, u5: 5 }),
       gradingWeights: c.gradingWeights && typeof c.gradingWeights === 'object' ? cloneObj(c.gradingWeights) : undefined,
       asistenciaConfig: c.asistenciaConfig && typeof c.asistenciaConfig === 'object' ? cloneObj(c.asistenciaConfig) : undefined,
       asistenciaTotalClasses: c.asistenciaTotalClasses && typeof c.asistenciaTotalClasses === 'object' ? cloneObj(c.asistenciaTotalClasses) : undefined,
       unitDates: c.unitDates && typeof c.unitDates === 'object' ? cloneObj(c.unitDates) : undefined,
       attendanceSessions: Array.isArray(c.attendanceSessions)
         ? c.attendanceSessions.filter(s => s && typeof s === 'object').map(s => ({
-            id: String(s.id || ('sess_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5))),
-            unidad: Number(s.unidad) || 1,
-            fecha: String(s.fecha || '').trim(),
-            tema: String(s.tema || '').trim(),
-            ...(s.isAltasBajas ? { isAltasBajas: true } : {}),
-            ...(s.isLimiteBaja ? { isLimiteBaja: true } : {})
-          }))
+          id: this.sanitizeSessionId(s.id || ('sess_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5))),
+          unidad: Number(s.unidad) || 1,
+          fecha: String(s.fecha || '').trim(),
+          tema: String(s.tema || '').trim(),
+          ...(s.isAltasBajas ? { isAltasBajas: true } : {}),
+          ...(s.isLimiteBaja ? { isLimiteBaja: true } : {})
+        }))
         : [],
       _attendanceBlankCleared: !!c._attendanceBlankCleared,
-      records: Array.isArray(c.records) ? c.records.filter(r => r && typeof r === 'object').map(r => ({
-        matricula: String(r.matricula || '').trim(),
-        firmas: cloneObj(r.firmas, {}),
-        examenes: cloneObj(r.examenes, {}),
-        asistencia: cloneObj(r.asistencia, {}),
-        faltas: cloneObj(r.faltas, {}),
-        participacion: cloneObj(r.participacion, {}),
-        asistenciaAuto: cloneObj(r.asistenciaAuto, {}),
-        attendanceDays: cloneObj(r.attendanceDays, {}),
-        participationDays: cloneObj(r.participationDays, {}),
-        proyecto: r.proyecto !== null && r.proyecto !== undefined && r.proyecto !== "" ? Number(r.proyecto) : null,
-        puntosExtra: Number(r.puntosExtra) || 0
-      })) : []
+      records: Array.isArray(c.records) ? c.records.filter(r => r && typeof r === 'object').map(r => {
+        const proyNum = (r.proyecto !== null && r.proyecto !== undefined && r.proyecto !== "") ? Number(r.proyecto) : null;
+        const extraNum = Number(r.puntosExtra);
+        return {
+          matricula: String(r.matricula || '').trim(),
+          firmas: cleanNumMap(r.firmas, {}),
+          examenes: cleanNumMap(r.examenes, {}),
+          asistencia: cleanNumMap(r.asistencia, {}),
+          faltas: cleanNumMap(r.faltas, {}),
+          participacion: cleanNumMap(r.participacion, {}),
+          asistenciaAuto: cloneObj(r.asistenciaAuto, {}),
+          attendanceDays: cleanAttendanceDays(r.attendanceDays),
+          participationDays: cleanParticipationDays(r.participationDays),
+          proyecto: (proyNum !== null && Number.isFinite(proyNum)) ? proyNum : null,
+          puntosExtra: Number.isFinite(extraNum) ? extraNum : 0
+        };
+      }) : []
     }));
 
     return { students: cleanStudents, courses: cleanCourses };
   },
 
-  restoreBackup: function(fileInput) {
+  restoreBackup: function (fileInput) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Supervisión: No puedes sobreescribir datos en modo solo lectura.", "warning");
       fileInput.value = "";
@@ -5351,7 +5440,7 @@ const App = {
     reader.readAsText(file);
   },
 
-  showToast: function(msg) {
+  showToast: function (msg) {
     const container = document.getElementById("toastContainer");
     if (!container) return;
 
@@ -5370,7 +5459,7 @@ const App = {
     }, 3000);
   },
 
-  showUndoToast: function(msg, onUndo) {
+  showUndoToast: function (msg, onUndo) {
     const container = document.getElementById("toastContainer");
     if (!container) return;
 
@@ -5424,7 +5513,7 @@ const App = {
   },
 
   // Métodos de Gestión de Materias y Grupos
-  openNewCourseModal: function() {
+  openNewCourseModal: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para crear materias.", "warning");
       return;
@@ -5449,12 +5538,12 @@ const App = {
     if (modal) modal.classList.add("open");
   },
 
-  closeNewCourseModal: function() {
+  closeNewCourseModal: function () {
     const modal = document.getElementById("newCourseModal");
     if (modal) modal.classList.remove("open");
   },
 
-  submitCreateCourse: function() {
+  submitCreateCourse: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para crear materias.", "warning");
       return;
@@ -5494,7 +5583,7 @@ const App = {
     this.showToast(`Lista creada: ${nombre} • ${grupo} (${this.selectedSemester})`);
   },
 
-  openManageCourseModal: function() {
+  openManageCourseModal: function () {
     const course = this.getActiveCourse();
     if (!course) return;
 
@@ -5580,7 +5669,7 @@ const App = {
     if (modal) modal.classList.add("open");
   },
 
-  toggleManageCriterios: function(checked) {
+  toggleManageCriterios: function (checked) {
     const container = document.getElementById("manageWeightsContainer");
     if (container) container.style.display = checked ? "block" : "none";
     if (checked) {
@@ -5600,7 +5689,7 @@ const App = {
     this.onWeightsInputChange();
   },
 
-  onWeightsInputChange: function() {
+  onWeightsInputChange: function () {
     const inpF = Number(document.getElementById("manageWeightFirmas")?.value) || 0;
     const inpE = Number(document.getElementById("manageWeightExamen")?.value) || 0;
     const inpA = Number(document.getElementById("manageWeightAsist")?.value) || 0;
@@ -5620,7 +5709,7 @@ const App = {
     if (partWrapper) partWrapper.style.display = inpP > 0 ? "block" : "none";
   },
 
-  resetWeightsToDefault: function() {
+  resetWeightsToDefault: function () {
     const inpF = document.getElementById("manageWeightFirmas");
     const inpE = document.getElementById("manageWeightExamen");
     const inpA = document.getElementById("manageWeightAsist");
@@ -5634,17 +5723,17 @@ const App = {
     if (partWrapper) partWrapper.style.display = "none";
   },
 
-  toggleManageLimiteFaltas: function(checked) {
+  toggleManageLimiteFaltas: function (checked) {
     const container = document.getElementById("manageLimiteFaltasContainer");
     if (container) container.style.display = checked ? "block" : "none";
   },
 
-  toggleManageConsecuencia: function(checked) {
+  toggleManageConsecuencia: function (checked) {
     const container = document.getElementById("manageConsecuenciaContainer");
     if (container) container.style.display = checked ? "block" : "none";
   },
 
-  onAmbitoLimiteChange: function(val, isInitial) {
+  onAmbitoLimiteChange: function (val, isInitial) {
     const lbl = document.getElementById("manageMaxFaltasLabel");
     const inp = document.getElementById("manageMaxFaltasInput");
     if (val === "semestre") {
@@ -5660,7 +5749,7 @@ const App = {
     }
   },
 
-  onModoExcederChange: function(val) {
+  onModoExcederChange: function (val) {
     const p = document.getElementById("manageModoExcederExplicacion");
     if (!p) return;
     switch (val) {
@@ -5684,7 +5773,7 @@ const App = {
     }
   },
 
-  onManageUnitsInputDirect: function(val) {
+  onManageUnitsInputDirect: function (val) {
     let num = parseInt(val, 10);
     if (isNaN(num)) return;
     num = Math.max(1, Math.min(8, num));
@@ -5715,7 +5804,7 @@ const App = {
     this.renderManageCourseUnitDatesInputs();
   },
 
-  renderManageCourseUnitsInputs: function() {
+  renderManageCourseUnitsInputs: function () {
     const course = this.getActiveCourse();
     const countInput = document.getElementById("manageModalUnitsInput");
     if (countInput && document.activeElement !== countInput) {
@@ -5781,17 +5870,17 @@ const App = {
     if (partWrapper) partWrapper.style.display = inpP > 0 ? "block" : "none";
   },
 
-  _syncManageModalInputFirmas: function(uKey, val) {
+  _syncManageModalInputFirmas: function (uKey, val) {
     const num = Math.max(1, Number(val) || 10);
     this._tempManageMaxFirmas[uKey] = num;
   },
 
-  _syncManageModalInputPart: function(uKey, val) {
+  _syncManageModalInputPart: function (uKey, val) {
     const num = Math.max(1, Number(val) || 5);
     this._tempManageMaxPart[uKey] = num;
   },
 
-  renderManageCourseUnitDatesInputs: function() {
+  renderManageCourseUnitDatesInputs: function () {
     const container = document.getElementById("manageCourseUnitDatesContainer");
     if (!container) return;
 
@@ -5826,13 +5915,13 @@ const App = {
     container.innerHTML = html;
   },
 
-  _syncManageUnitDate: function(uKey, field, val) {
+  _syncManageUnitDate: function (uKey, field, val) {
     if (!this._tempManageUnitDates) this._tempManageUnitDates = {};
     if (!this._tempManageUnitDates[uKey]) this._tempManageUnitDates[uKey] = {};
     this._tempManageUnitDates[uKey][field] = val;
   },
 
-  suggestOfficialUnitDates: function() {
+  suggestOfficialUnitDates: function () {
     const course = this.getActiveCourse();
     const periodo = (course && course.periodo) || this.getSelectedSemester() || "2026 - 3 OTOÑO";
     const normPeriodo = this.normalizePeriodo(periodo);
@@ -5887,7 +5976,7 @@ const App = {
     this.showToast(`✨ Se sugirieron fechas oficiales UAT distribuidas entre las ${numUnits} unidades.`);
   },
 
-  changeManageModalUnitsCount: function(delta) {
+  changeManageModalUnitsCount: function (delta) {
     for (let u = 1; u <= this._tempManageUnitsCount; u++) {
       const inp = document.getElementById(`manageModalMaxF_u${u}`);
       if (inp) {
@@ -5907,12 +5996,12 @@ const App = {
     this.renderManageCourseUnitDatesInputs();
   },
 
-  closeManageCourseModal: function() {
+  closeManageCourseModal: function () {
     const modal = document.getElementById("manageCourseModal");
     if (modal) modal.classList.remove("open");
   },
 
-  submitEditCourse: async function() {
+  submitEditCourse: async function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para editar la materia.", "warning");
       return;
@@ -5974,9 +6063,8 @@ const App = {
       const wP = Math.max(0, Math.min(100, Number(document.getElementById("manageWeightPart")?.value) || 0));
       const sum = wF + wE + wA + wP;
       if (sum !== 100) {
-        if (!confirm(`La suma de los criterios de evaluación da ${sum}% (debería ser 100%). ¿Deseas guardar de todos modos?`)) {
-          return;
-        }
+        alert(`La suma de los criterios de evaluación es ${sum}%. Debe ser exactamente 100% para guardar.`);
+        return;
       }
       course.gradingWeights = { firmas: wF, examen: wE, asistencia: wA, participacion: wP };
     } else {
@@ -5987,7 +6075,9 @@ const App = {
     const toggleLimiteFaltas = document.getElementById("manageToggleLimiteFaltas");
     if (toggleLimiteFaltas && toggleLimiteFaltas.checked) {
       const ambitoVal = document.getElementById("manageAmbitoLimiteSelect")?.value || "unidad";
-      const maxFaltasVal = Math.max(1, Math.min(50, Number(document.getElementById("manageMaxFaltasInput")?.value) || 3));
+      const rawMaxF = document.getElementById("manageMaxFaltasInput")?.value;
+      const parsedMaxF = (rawMaxF !== undefined && rawMaxF !== null && rawMaxF !== "" && !isNaN(Number(rawMaxF))) ? Number(rawMaxF) : 3;
+      const maxFaltasVal = Math.max(0, Math.min(50, parsedMaxF));
       const toggleConsecuencia = document.getElementById("manageToggleConsecuencia");
       const isConsecuenciaActiva = !!(toggleConsecuencia && toggleConsecuencia.checked);
       const modoVal = isConsecuenciaActiva
@@ -6078,7 +6168,7 @@ const App = {
           data: clonedData,
           timestamp: Date.now()
         }));
-      } catch(e) {}
+      } catch (e) { }
     }
 
     // Feedback visual bloqueante en el botón mientras se guarda en Supabase
@@ -6124,7 +6214,7 @@ const App = {
   },
 
   // Ajuste rápido e instantáneo de unidades directo desde la barra de calificaciones
-  quickChangeCourseUnits: async function(delta) {
+  quickChangeCourseUnits: async function (delta) {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar unidades.", "warning");
       return;
@@ -6201,11 +6291,11 @@ const App = {
             console.log(`✓ Verificación exitosa en Supabase: ${course.nombre} confirmada con ${newCount} unidades.`);
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
   },
 
-  duplicateCurrentCourse: function() {
+  duplicateCurrentCourse: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para duplicar listas.", "warning");
       return;
@@ -6237,7 +6327,7 @@ const App = {
     this.showToast(`Lista duplicada: ${course.nombre} • ${newGroup.trim()}`);
   },
 
-  deleteCurrentCourse: function() {
+  deleteCurrentCourse: function () {
     if (this.isSupervising && !this.supervisionEditMode) {
       this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para eliminar listas.", "warning");
       return;
@@ -6275,7 +6365,7 @@ const App = {
   // SISTEMA DE INICIO DE SESIÓN, PERFILES Y AISLAMIENTO POR PROFESOR
   // =========================================================================
 
-  renderLoginScreen: function(container) {
+  renderLoginScreen: function (container) {
     container.innerHTML = `
       <div class="login-page-container">
         <div class="login-card">
@@ -6334,7 +6424,7 @@ const App = {
     `;
   },
 
-  showLoginError: function(msg) {
+  showLoginError: function (msg) {
     const errBox = document.getElementById("loginErrorMessage");
     if (errBox) {
       errBox.textContent = msg;
@@ -6343,7 +6433,7 @@ const App = {
     alert(msg);
   },
 
-  clearLoginError: function() {
+  clearLoginError: function () {
     const errBox = document.getElementById("loginErrorMessage");
     if (errBox) {
       errBox.textContent = "";
@@ -6351,7 +6441,7 @@ const App = {
     }
   },
 
-  loginAsAdminDirectly: function() {
+  loginAsAdminDirectly: function () {
     this.clearLoginError();
     const userInput = document.getElementById("loginIdentifier");
     const passInput = document.getElementById("loginPassword");
@@ -6363,7 +6453,7 @@ const App = {
     this.showToast("Usuario 'admin' seleccionado. Ingresa tu contraseña de Coordinación para ingresar.", "info");
   },
 
-  handleLoginFormSubmit: function() {
+  handleLoginFormSubmit: function () {
     const identifier = document.getElementById("loginIdentifier")?.value.trim();
     const password = document.getElementById("loginPassword")?.value;
     if (!identifier) {
@@ -6374,13 +6464,13 @@ const App = {
   },
 
   // Blindaje VULN-3.0-03: Revocación de acceso directo sin credenciales
-  quickLogin: function() {
+  quickLogin: function () {
     console.error("Acción denegada: El método directo quickLogin está revocado por políticas de seguridad institucionales.");
     alert("Acceso denegado: Se requiere autenticación formal mediante usuario y contraseña.");
     return false;
   },
 
-  login: async function(identifier, password) {
+  login: async function (identifier, password) {
     this.clearLoginError();
     const submitBtn = document.getElementById("btnLoginSubmit") || document.querySelector(".btn-login-submit");
     if (submitBtn) {
@@ -6438,7 +6528,7 @@ const App = {
     }
   },
 
-  logout: async function() {
+  logout: async function () {
     this.stopInactivityTimer();
     this.stopAutoRetrySave();
     const leavingTeacherId = this.getWorkingTeacherId();
@@ -6466,7 +6556,7 @@ const App = {
     this.closeChangePasswordModal(true);
     // Si el guardado final se completó, limpiar buffer local; si no había Wi-Fi, conservarlo para auto-recuperación al volver a entrar
     if (leavingTeacherId && !stillDirty) {
-      try { sessionStorage.removeItem("fiuat_active_grades_buffer_" + leavingTeacherId); } catch (e) {}
+      try { sessionStorage.removeItem("fiuat_active_grades_buffer_" + leavingTeacherId); } catch (e) { }
     }
     const dropdown = document.getElementById("teacherDropdown");
     if (dropdown) dropdown.classList.remove("open");
@@ -6480,7 +6570,7 @@ const App = {
   // MODO SUPERVISIÓN Y PANEL MAESTRO (ADMIN / COORDINACIÓN FIUAT)
   // =========================================================================
 
-  superviseTeacher: async function(teacherId) {
+  superviseTeacher: async function (teacherId) {
     if (!this.isAdmin()) {
       alert("Acceso Denegado: Se requieren privilegios de Coordinación Académica para auditar a otros docentes.");
       return;
@@ -6539,7 +6629,7 @@ const App = {
     }
   },
 
-  toggleSupervisionEditMode: function() {
+  toggleSupervisionEditMode: function () {
     this.supervisionEditMode = !this.supervisionEditMode;
     this.render();
     if (this.supervisionEditMode) {
@@ -6550,7 +6640,7 @@ const App = {
   },
 
   isGradebookFocused: false,
-  toggleGradebookFocusMode: function() {
+  toggleGradebookFocusMode: function () {
     this.isGradebookFocused = !this.isGradebookFocused;
     document.body.classList.toggle("gradebook-focus-mode", this.isGradebookFocused);
     const iconEl = document.getElementById("btnFocusIcon");
@@ -6563,7 +6653,7 @@ const App = {
     this.showToast(this.isGradebookFocused ? "⤢ Modo Enfoque Máximo activado" : "⤡ Vista normal restaurada", "info");
   },
 
-  fitGradebookTableHeight: function() {
+  fitGradebookTableHeight: function () {
     window.scrollTo(0, 0);
     document.body.scrollTop = 0;
     document.documentElement.scrollTop = 0;
@@ -6577,7 +6667,7 @@ const App = {
     });
   },
 
-  setupAttendanceScrollHelper: function() {
+  setupAttendanceScrollHelper: function () {
     const wrapper = document.getElementById("attendanceSabanaWrapper") || document.querySelector(".attendance-sabana-wrapper");
     if (!wrapper) return;
 
@@ -6594,7 +6684,7 @@ const App = {
     }
   },
 
-  exitSupervision: async function() {
+  exitSupervision: async function () {
     if (typeof SupabaseService !== "undefined" && SupabaseService.stopListening) {
       SupabaseService.stopListening();
     }
@@ -6615,7 +6705,7 @@ const App = {
     this.showToast("Has regresado al Panel de Control Maestro.");
   },
 
-  renderSupervisionBanner: function() {
+  renderSupervisionBanner: function () {
     const container = document.getElementById("supervisionBannerContainer");
     if (!container) return;
 
@@ -6657,7 +6747,7 @@ const App = {
     }
   },
 
-  setupEventListeners: function() {
+  setupEventListeners: function () {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         this.closeBulkImportModal();

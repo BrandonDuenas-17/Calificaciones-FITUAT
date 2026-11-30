@@ -31,7 +31,12 @@ const MathEngine = {
       ? !!asistCfg.consecuenciaActiva
       : (!!asistCfg.modoExceder && asistCfg.modoExceder !== "ninguna");
     const ambitoLimite = asistCfg.ambitoLimite || "unidad";
-    const maxFaltas = Number(asistCfg.maxFaltas) || Number(asistCfg.maxFaltasPorUnidad) || 3;
+    const rawMaxFaltas = (asistCfg.maxFaltas !== undefined && asistCfg.maxFaltas !== null && asistCfg.maxFaltas !== "" && !isNaN(Number(asistCfg.maxFaltas)))
+      ? Number(asistCfg.maxFaltas)
+      : (asistCfg.maxFaltasPorUnidad !== undefined && asistCfg.maxFaltasPorUnidad !== null && asistCfg.maxFaltasPorUnidad !== "" && !isNaN(Number(asistCfg.maxFaltasPorUnidad)))
+        ? Number(asistCfg.maxFaltasPorUnidad)
+        : 3;
+    const maxFaltas = Math.max(0, rawMaxFaltas);
     const modoExceder = consecuenciaActiva ? (asistCfg.modoExceder || "alerta_sd") : "ninguna";
     const isSemestre = (ambitoLimite === "semestre");
     const pierdeAsistencia = consecuenciaActiva && (
@@ -143,23 +148,27 @@ const MathEngine = {
       const maxF = maxFirmasConfig[uKey] || 10;
       const maxP = maxPartConfig[uKey] || 5;
 
-      const hasFirmas = firmas !== null;
-      const hasExamen = examen !== null;
+      const hasFirmas = firmas !== null && wFirmas > 0;
+      const hasExamen = examen !== null && wExamen > 0;
       const hasAsist = asist !== null && wAsist > 0;
       const hasPart = part !== null && wPart > 0;
+      const hasAcademicWeights = (wFirmas > 0 || wExamen > 0 || wPart > 0);
 
-      if (hasFirmas || hasExamen || hasAsist || hasPart) {
+      if (hasFirmas || hasExamen || hasPart || (!hasAcademicWeights && hasAsist)) {
         const excedeUnidad = policy.limiteFaltasActivo && policy.consecuenciaActiva && !policy.isSemestre && (faltas > policy.maxFaltas);
         const estaSancionado = policy.isSemestre ? excedeSemestre : excedeUnidad;
 
         let puntajeFirmas = 0;
         if (hasFirmas && maxF > 0 && wFirmas > 0) {
-          puntajeFirmas = (Number(firmas) / maxF) * wFirmas;
+          const numF = Math.max(0, Number(firmas) || 0);
+          const pctF = Math.min(1, numF / maxF);
+          puntajeFirmas = pctF * wFirmas;
         }
 
         let puntajeExamen = 0;
         if (hasExamen && wExamen > 0) {
-          puntajeExamen = (Number(examen) / 100) * wExamen;
+          const numE = Math.min(100, Math.max(0, Number(examen) || 0));
+          puntajeExamen = (numE / 100) * wExamen;
         }
 
         let puntajeAsist = 0;
@@ -207,8 +216,8 @@ const MathEngine = {
     }
 
     const hasProyecto = (record.proyecto !== null && record.proyecto !== undefined && record.proyecto !== "");
-    const proyecto = hasProyecto ? Number(record.proyecto) : null;
-    const puntosExtra = Number(record.puntosExtra) || 0;
+    const proyecto = hasProyecto ? Math.min(100, Math.max(0, Number(record.proyecto) || 0)) : null;
+    const puntosExtra = Math.max(0, Number(record.puntosExtra) || 0);
 
     const itemsToAverage = [...validUnitsForMean];
     if (hasProyecto) {
@@ -222,9 +231,13 @@ const MathEngine = {
     if (hasEvaluations) {
       const suma = itemsToAverage.reduce((acc, v) => acc + v, 0);
       promedio = suma / itemsToAverage.length;
-      const conPuntosExtra = promedio + (puntosExtra * 5);
-      const evalFinalRedondeada = Math.round(conPuntosExtra);
-      evalFinal = Math.min(100, Math.max(0, evalFinalRedondeada));
+      if (excedeSemestre && policy.esReprobarCero) {
+        evalFinal = 0;
+      } else {
+        const conPuntosExtra = promedio + (puntosExtra * 5);
+        const evalFinalRedondeada = Math.round(conPuntosExtra);
+        evalFinal = Math.min(100, Math.max(0, evalFinalRedondeada));
+      }
     }
 
     return {
@@ -239,6 +252,8 @@ const MathEngine = {
       totalFaltasSemestre,
       hasAnySinDerecho,
       hasAnyAsistenciaPerdida: Object.values(asistenciaPerdidaU).some(Boolean),
+      esReprobarCero: policy.esReprobarCero,
+      excedeSemestre,
       weights,
       asistenciaConfig: policy.raw
     };

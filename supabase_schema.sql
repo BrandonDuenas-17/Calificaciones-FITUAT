@@ -126,6 +126,7 @@ declare
   v_is_valid boolean := false;
   v_is_master boolean := false;
   v_token text;
+  v_lock_key text;
   v_new_attempts integer;
   v_now timestamptz := timezone('utc'::text, now());
 begin
@@ -134,23 +135,8 @@ begin
     return;
   end if;
 
-  -- Revisar bloqueo por fuerza bruta en servidor (aplica a docentes y admin)
-  select failed_count, locked_until into v_attempt
-  from public.login_attempts
-  where identifier = v_term;
-
-  if found and v_attempt.locked_until is not null and v_attempt.locked_until > v_now then
-    return query select
-      false,
-      'locked'::text,
-      ceil(extract(epoch from (v_attempt.locked_until - v_now)))::integer,
-      null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
-    return;
-  end if;
-
   v_is_master := (
     v_term in ('admin', 'admin-coordinacion', 'coordinacion', 'dir_academica')
-    or v_term like 'coordinacion@%'
   );
 
   if v_is_master then
@@ -171,6 +157,22 @@ begin
 
   if not found then
     return query select false, 'user_not_found'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+    return;
+  end if;
+
+  -- Llave canónica de bloqueo por fuerza bruta: todos los alias (id, usuario, correo, admin) comparten un solo contador
+  v_lock_key := lower(v_teacher.id);
+
+  select failed_count, locked_until into v_attempt
+  from public.login_attempts
+  where identifier = v_lock_key;
+
+  if found and v_attempt.locked_until is not null and v_attempt.locked_until > v_now then
+    return query select
+      false,
+      'locked'::text,
+      ceil(extract(epoch from (v_attempt.locked_until - v_now)))::integer,
+      null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
     return;
   end if;
 
@@ -203,13 +205,13 @@ begin
     v_new_attempts := coalesce(v_attempt.failed_count, 0) + 1;
     if v_new_attempts >= 5 then
       insert into public.login_attempts(identifier, failed_count, locked_until)
-      values (v_term, 0, v_now + interval '60 seconds')
+      values (v_lock_key, 0, v_now + interval '60 seconds')
       on conflict (identifier) do update
         set failed_count = 0, locked_until = v_now + interval '60 seconds';
       return query select false, 'locked'::text, 60, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
     else
       insert into public.login_attempts(identifier, failed_count, locked_until)
-      values (v_term, v_new_attempts, null)
+      values (v_lock_key, v_new_attempts, null)
       on conflict (identifier) do update
         set failed_count = v_new_attempts, locked_until = null;
       return query select false, 'wrong_password'::text, (5 - v_new_attempts), null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
@@ -218,7 +220,7 @@ begin
   end if;
 
   -- Éxito: limpiar intentos fallidos y sesiones vencidas
-  delete from public.login_attempts where identifier = v_term;
+  delete from public.login_attempts where identifier = v_lock_key or identifier = v_term;
   delete from public.teacher_sessions where expires_at <= v_now;
 
   v_token := encode(gen_random_bytes(32), 'hex');
@@ -414,6 +416,16 @@ begin
 
   if v_sess.role <> 'admin' and v_sess.teacher_id <> p_teacher_id then
     return query select false, false, 'forbidden'::text, null::timestamptz;
+    return;
+  end if;
+
+  if p_data is not null and jsonb_typeof(p_data) <> 'object' then
+    return query select false, false, 'invalid_payload'::text, null::timestamptz;
+    return;
+  end if;
+
+  if p_data is not null and pg_column_size(p_data) > 3000000 then
+    return query select false, false, 'payload_too_large'::text, null::timestamptz;
     return;
   end if;
 
