@@ -1117,6 +1117,11 @@ Object.assign(App, {
     const course = this.getActiveCourse();
     if (!course) return;
 
+    if (this.isSupervising && !this.supervisionEditMode) {
+      this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para importar asistencias.", "warning");
+      return;
+    }
+
     const numUnits = Math.max(1, Number(course.unidadesCount) || 3);
     const syncSessions = document.getElementById("excelImportSyncSessionsCheckbox")?.checked;
     const dateColumns = state.detectedColumns ? state.detectedColumns.dateColumns : [];
@@ -1125,6 +1130,14 @@ Object.assign(App, {
     let appliedCount = 0;
 
     if (isMultiUnit) {
+      const skippedLockedUnits = [];
+      const lockedSet = new Set();
+      for (let u = 1; u <= numUnits; u++) {
+        if (course.lockedUnits && course.lockedUnits[`u${u}`]) {
+          lockedSet.add(u);
+          skippedLockedUnits.push(`U${u}`);
+        }
+      }
       if (!course.attendanceSessions) course.attendanceSessions = [];
 
       // Mapear cada columna de fecha a su unidad según state.unitRanges
@@ -1140,11 +1153,12 @@ Object.assign(App, {
         }
       }
 
-      // Si syncSessions está activo, crear o reutilizar las sesiones para cada unidad
+      // Si syncSessions está activo, crear o reutilizar las sesiones para cada unidad desbloqueada
       if (syncSessions) {
         const createdSessionIds = [];
         dateColumns.forEach((dCol, dIdx) => {
           const assignedUnit = dateToUnitMap[dIdx] || 1;
+          if (lockedSet.has(assignedUnit)) return;
           let fechaStr = MathEngine.getLocalDateISO();
           if (/^\d{4}-\d{2}-\d{2}$/.test(dCol.label)) fechaStr = dCol.label;
 
@@ -1166,9 +1180,10 @@ Object.assign(App, {
           createdSessionIds.push({ dIdx: dIdx, id: existingSess.id, unit: assignedUnit, fecha: fechaStr });
         });
 
-        // Remover sesiones fantasma sin marcas que no están en el Excel (ej. viernes inhábil)
+        // Remover sesiones fantasma sin marcas que no están en el Excel (solo de unidades desbloqueadas)
         const excelDates = new Set(createdSessionIds.map(cs => cs.fecha));
         course.attendanceSessions = course.attendanceSessions.filter(s => {
+          if (lockedSet.has(s.unidad)) return true;
           if (excelDates.has(s.fecha)) return true;
           return (course.records || []).some(r => r.attendanceDays && r.attendanceDays[s.id]);
         });
@@ -1196,7 +1211,7 @@ Object.assign(App, {
         });
       }
 
-      // Asignar faltas y porcentajes calculados para cada una de las unidades
+      // Asignar faltas y porcentajes calculados para cada unidad desbloqueada
       state.matches.forEach(item => {
         if (item.status !== "ok") return;
         const rec = course.records[item.recIndex];
@@ -1207,6 +1222,7 @@ Object.assign(App, {
         if (!rec.asistenciaAuto) rec.asistenciaAuto = {};
 
         for (let u = 1; u <= numUnits; u++) {
+          if (lockedSet.has(u)) continue;
           const uKey = `u${u}`;
           const uStats = (item.unitStats && item.unitStats[u]) ? item.unitStats[u] : null;
           if (uStats) {
@@ -1218,20 +1234,24 @@ Object.assign(App, {
         appliedCount++;
       });
 
-      // Recalcular métricas de cada unidad
+      // Recalcular métricas de cada unidad desbloqueada
       for (let u = 1; u <= numUnits; u++) {
-        this.recalculateAttendanceForUnit(course, u);
+        if (!lockedSet.has(u)) {
+          this.recalculateAttendanceForUnit(course, u);
+        }
       }
 
       this.saveData();
       this.closeExcelAttendanceImportModal();
       this.render();
-      this.showToast(`🎉 ¡Asistencias y porcentajes calculados y asignados exitosamente a las ${numUnits} unidades para ${appliedCount} alumnos!`);
+      const lockedNote = skippedLockedUnits.length > 0 ? ` (Se omitieron unidades bloqueadas: ${skippedLockedUnits.join(', ')})` : '';
+      this.showToast(`🎉 ¡Asistencias y porcentajes sincronizados para ${appliedCount} alumnos!${lockedNote}`);
       return;
     }
 
     // Modo Unidad Única (single_unit)
     const targetUnit = state.targetUnit || 1;
+    if (!this._canEditAttendanceUnit(course, targetUnit)) return;
     const uKey = `u${targetUnit}`;
 
     if (syncSessions && dateColumns.length > 0) {

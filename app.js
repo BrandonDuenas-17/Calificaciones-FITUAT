@@ -1618,7 +1618,7 @@ const App = {
         evalCells += `
           <td class="col-calc ${isSd ? 'cell-sin-derecho' : ''}">
             <div class="firmas-cell-content">
-              <span id="val-eval-${index}-${uKey}" style="${isSd ? 'color: var(--color-red); font-weight: 800;' : ''}">${isSd ? (calcs.esReprobarCero ? 'SD (0)' : (hasVal ? `SD (${val})` : 'SD')) : displayVal}</span>
+              <span id="val-eval-${index}-${uKey}" style="${isSd ? 'color: var(--color-red); font-weight: 800;' : ''}">${isSd ? (hasVal ? (calcs.esReprobarCero ? 'SD (0)' : `SD (${val})`) : 'SD') : displayVal}</span>
               <svg class="progress-ring" viewBox="0 0 20 20">
                 <circle class="progress-ring-circle-bg" cx="10" cy="10" r="7"/>
                 <circle id="ring-eval-${index}-${uKey}" class="progress-ring-circle" cx="10" cy="10" r="7" 
@@ -2025,6 +2025,23 @@ const App = {
   },
 
   // 1.5 CONTROL DE ASISTENCIAS Y PARTICIPACIÓN (SÁBANA COMPLETA ESTILO EXCEL / NOTION)
+  _canEditAttendanceUnit: function (course, unitNum, silent = false) {
+    if (this.isSupervising && !this.supervisionEditMode) {
+      if (!silent) {
+        this.showToast("⚠️ Modo Auditoría (Solo Lectura). Activa 'Habilitar Edición' para modificar asistencias.", "warning");
+      }
+      return false;
+    }
+    const uKey = `u${Number(unitNum) || 1}`;
+    if (course && course.lockedUnits && course.lockedUnits[uKey]) {
+      if (!silent) {
+        this.showToast(`⚠️ La Unidad ${Number(unitNum) || 1} está bloqueada (🔒). Desbloquéala en el Calificador para editar asistencias.`, "warning");
+      }
+      return false;
+    }
+    return true;
+  },
+
   setAttendanceUnit: function (unitNum) {
     this.attendanceActiveUnit = Number(unitNum) || 1;
     this.attendanceActiveSessionId = null;
@@ -2191,6 +2208,16 @@ const App = {
     if (validClassDays.length === 0) return false;
 
     const numUnits = Math.max(1, Number(course.unidadesCount) || 3);
+
+    // Preservar marcas existentes por fecha para migrar al regenerar sesiones (A7)
+    const oldSessionsByDate = {};
+    (course.attendanceSessions || []).forEach(s => {
+      if (s && s.fecha && s.id) {
+        if (!oldSessionsByDate[s.fecha]) oldSessionsByDate[s.fecha] = [];
+        oldSessionsByDate[s.fecha].push(s.id);
+      }
+    });
+
     course.attendanceSessions = [];
 
     // Si course.unitDates está configurado, usar esos rangos para asignar las unidades
@@ -2200,14 +2227,35 @@ const App = {
     if (hasConfiguredDates) {
       const unitClassCounts = {};
       for (let u = 1; u <= numUnits; u++) unitClassCounts[u] = 0;
+      let firstConfiguredUnit = null;
+      for (let u = 1; u <= numUnits; u++) {
+        const cfg = uDates[`u${u}`];
+        if (cfg && cfg.inicio && cfg.fin) {
+          firstConfiguredUnit = u;
+          break;
+        }
+      }
 
       validClassDays.forEach(dateStr => {
-        let assignedUnit = 1;
+        let assignedUnit = null;
         for (let u = 1; u <= numUnits; u++) {
           const cfg = uDates[`u${u}`];
           if (cfg && cfg.inicio && cfg.fin && dateStr >= cfg.inicio && dateStr <= cfg.fin) {
             assignedUnit = u;
             break;
+          }
+        }
+        // Si cae en un hueco entre rangos de unidades, asignar a la unidad inmediatamente anterior (A10)
+        if (assignedUnit === null) {
+          for (let u = numUnits; u >= 1; u--) {
+            const cfg = uDates[`u${u}`];
+            if (cfg && cfg.inicio && dateStr >= cfg.inicio) {
+              assignedUnit = u;
+              break;
+            }
+          }
+          if (assignedUnit === null) {
+            assignedUnit = firstConfiguredUnit || 1;
           }
         }
         unitClassCounts[assignedUnit] = (unitClassCounts[assignedUnit] || 0) + 1;
@@ -2261,9 +2309,31 @@ const App = {
       }
     }
 
-    // Las fechas oficiales inician limpias con casillas en blanco para captura docente
+    // Migrar marcas previas de sesiones coincidentes por fecha hacia los IDs oficiales (A7)
+    const newSessionsByDate = {};
+    course.attendanceSessions.forEach(s => { newSessionsByDate[s.fecha] = s.id; });
     (course.records || []).forEach(rec => {
       if (!rec.attendanceDays) rec.attendanceDays = {};
+      Object.keys(oldSessionsByDate).forEach(fecha => {
+        const newId = newSessionsByDate[fecha];
+        if (!newId) return;
+        oldSessionsByDate[fecha].forEach(oldId => {
+          if (oldId === newId) return;
+          if (rec.attendanceDays[oldId]) {
+            if (!rec.attendanceDays[newId]) {
+              rec.attendanceDays[newId] = rec.attendanceDays[oldId];
+            }
+            delete rec.attendanceDays[oldId];
+          }
+          if (rec.participationDays && rec.participationDays[oldId] !== undefined) {
+            const addP = Number(rec.participationDays[oldId]) || 0;
+            if (addP > 0) {
+              rec.participationDays[newId] = (Number(rec.participationDays[newId]) || 0) + addP;
+            }
+            delete rec.participationDays[oldId];
+          }
+        });
+      });
     });
 
     // Recalcular métricas de asistencia de todas las unidades
@@ -2283,6 +2353,7 @@ const App = {
       this.showToast("⚠️ No hay materia activa seleccionada");
       return;
     }
+    if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
 
     const normPeriodo = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
     const calCfg = this.UAT_CALENDAR_2026[normPeriodo] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
@@ -2369,6 +2440,13 @@ const App = {
                 r.attendanceDays[bestSess.id] = r.attendanceDays[s.id];
               }
               delete r.attendanceDays[s.id];
+            }
+            if (r.participationDays && r.participationDays[s.id] !== undefined) {
+              const addP = Number(r.participationDays[s.id]) || 0;
+              if (addP > 0) {
+                r.participationDays[bestSess.id] = (Number(r.participationDays[bestSess.id]) || 0) + addP;
+              }
+              delete r.participationDays[s.id];
             }
           });
         }
@@ -2570,6 +2648,8 @@ const App = {
   addAttendanceSession: function (customDate, customTopic) {
     const course = this.getActiveCourse();
     if (!course) return;
+    const currentUnit = this.attendanceActiveUnit;
+    if (!this._canEditAttendanceUnit(course, currentUnit)) return;
     if (!course.attendanceSessions) course.attendanceSessions = [];
 
     const now = new Date();
@@ -2578,7 +2658,6 @@ const App = {
     const dd = String(now.getDate()).padStart(2, '0');
     const today = `${yyyy}-${mm}-${dd}`;
 
-    const currentUnit = this.attendanceActiveUnit;
     const unitSessions = course.attendanceSessions.filter(s => s.unidad === currentUnit);
     const sessionNum = unitSessions.length + 1;
     const newSession = {
@@ -2607,6 +2686,7 @@ const App = {
     const course = this.getActiveCourse();
     if (!course) return;
     const currentUnit = this.attendanceActiveUnit;
+    if (!this._canEditAttendanceUnit(course, currentUnit)) return;
     const unitSessions = (course.attendanceSessions || []).filter(s => s.unidad === currentUnit);
 
     let defaultDate = "";
@@ -2637,6 +2717,7 @@ const App = {
     if (!course || !course.attendanceSessions) return;
     const session = course.attendanceSessions.find(s => s.id === sessionId);
     if (!session) return;
+    if (!this._canEditAttendanceUnit(course, session.unidad || this.attendanceActiveUnit)) return;
 
     const modal = document.getElementById("editAttendanceSessionModal");
     if (!modal) return;
@@ -2664,6 +2745,7 @@ const App = {
 
     const session = course.attendanceSessions.find(s => s.id === sessionId);
     if (!session) return;
+    if (!this._canEditAttendanceUnit(course, session.unidad || this.attendanceActiveUnit)) return;
 
     if (newDate) session.fecha = newDate;
     session.tema = newTopic || session.tema || 'Clase';
@@ -2689,6 +2771,7 @@ const App = {
     if (idx === -1) return;
 
     const s = course.attendanceSessions[idx];
+    if (!this._canEditAttendanceUnit(course, s.unidad || this.attendanceActiveUnit)) return;
     if (!confirm(`¿Deseas eliminar la clase del ${s.fecha} (${s.tema || 'Clase'})? Los registros de este día se borrarán.`)) {
       return;
     }
@@ -2714,6 +2797,7 @@ const App = {
     if (!course || !course.attendanceSessions) return;
     const session = course.attendanceSessions.find(s => s.id === sessionId);
     if (!session) return;
+    if (!this._canEditAttendanceUnit(course, session.unidad || this.attendanceActiveUnit)) return;
     session[field] = value;
     this.debouncedSave();
   },
@@ -2721,6 +2805,7 @@ const App = {
   markAllPresent: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course) return;
+    if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
     const records = course.records || [];
     records.forEach(rec => {
       if (!rec.attendanceDays) rec.attendanceDays = {};
@@ -2744,6 +2829,8 @@ const App = {
   setAttendanceStatusDirect: function (recIndex, sessionId, newStatus) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[recIndex]) return;
+    const currentUnit = this.attendanceActiveUnit;
+    if (!this._canEditAttendanceUnit(course, currentUnit)) return;
     const rec = course.records[recIndex];
     if (!rec.attendanceDays) rec.attendanceDays = {};
     if (newStatus) {
@@ -2752,7 +2839,6 @@ const App = {
       delete rec.attendanceDays[sessionId];
     }
 
-    const currentUnit = this.attendanceActiveUnit;
     const uKey = `u${currentUnit}`;
     const unitSessions = (course.attendanceSessions || []).filter(s => s.unidad === currentUnit);
 
@@ -2810,13 +2896,20 @@ const App = {
     const isExceeded = limiteFaltasActivo && consecuenciaActiva && (faltasEvaluadas > maxFaltas);
 
     if (elF) {
-      if (isSemestre) {
-        elF.innerHTML = `${f} <span style="font-size: 10px; opacity: 0.75;" title="Faltas en semestre: ${semFaltas} (Límite: ${maxFaltas})">(${semFaltas})</span>`;
-      } else {
-        elF.textContent = f;
-      }
-      if (f > 0) elF.classList.add("has-faltas");
+      const extraRet = Math.floor(r / 2);
+      const retTag = extraRet > 0
+        ? ` <span style="font-size: 10px; color: var(--color-orange); font-weight: 700;" title="${f} falta(s) + ${extraRet} por ${r} retardo(s) = ${effectiveFaltas} faltas efectivas">+${extraRet}R</span>`
+        : '';
+      const semTag = isSemestre
+        ? ` <span style="font-size: 10px; opacity: 0.75;" title="Faltas en semestre: ${semFaltas} (Límite: ${maxFaltas})">(${semFaltas})</span>`
+        : '';
+      elF.innerHTML = `${f}${retTag}${semTag}`;
+      if (effectiveFaltas > 0) elF.classList.add("has-faltas");
       else elF.classList.remove("has-faltas");
+    }
+    const rowEl = document.getElementById(`att-row-${recIndex}`);
+    if (rowEl) {
+      rowEl.className = isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : '';
     }
     if (elR) elR.textContent = r;
     if (elJ) elJ.textContent = j;
@@ -2856,6 +2949,22 @@ const App = {
       } else {
         footCell.innerHTML = `<span class="att-foot-stat" style="color: var(--text-tertiary); opacity: 0.6;">-</span>`;
       }
+    }
+
+    // 4.1 Actualizar promedio general de la unidad en el pie de tabla (A6)
+    const overallFoot = document.getElementById("att-footer-overall-pct");
+    if (overallFoot) {
+      let overallPres = 0;
+      let overallMarked = 0;
+      unitSessions.forEach(s => {
+        (course.records || []).forEach(rc => {
+          const st = (rc.attendanceDays && rc.attendanceDays[s.id]) || '';
+          if (st === 'P' || st === 'J') { overallPres++; overallMarked++; }
+          else if (st === 'R') { overallPres += 0.5; overallMarked++; }
+          else if (st === 'F') { overallMarked++; }
+        });
+      });
+      overallFoot.textContent = overallMarked > 0 ? `${Math.round((overallPres / overallMarked) * 100)}%` : '-';
     }
 
     // 5. Guardar en Supabase con debounce
@@ -2919,6 +3028,7 @@ const App = {
     // Restricción estricta de letras: ÚNICAMENTE P, F, R o J
     if (key === 'P' || key === 'F' || key === 'R' || key === 'J') {
       event.preventDefault();
+      if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
       const inp = event.target;
       inp.value = key;
       this.setAttendanceStatusDirect(recIndex, sessionId, key);
@@ -2929,6 +3039,7 @@ const App = {
     // Permitir borrar con Backspace o Delete y dejar la celda en blanco
     if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
+      if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
       const inp = event.target;
       inp.value = '';
       this.setAttendanceStatusDirect(recIndex, sessionId, '');
@@ -2962,12 +3073,18 @@ const App = {
   },
 
   setStudentSessionStatus: function (recIndex, sessionId, status) {
+    const course = this.getActiveCourse();
+    if (!course || !this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
     this.setAttendanceStatusDirect(recIndex, sessionId, status);
+    if (this.attendanceMode === 'diario') {
+      this.render();
+    }
   },
 
   adjustStudentSessionPart: function (recIndex, sessionId, delta) {
     const course = this.getActiveCourse();
     if (!course || !course.records || !course.records[recIndex]) return;
+    if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
     const rec = course.records[recIndex];
     if (!rec.participationDays) rec.participationDays = {};
     const curr = Number(rec.participationDays[sessionId]) || 0;
@@ -2991,6 +3108,10 @@ const App = {
       if (!rec.asistenciaAuto) rec.asistenciaAuto = {};
 
       if (totalSessions === 0) {
+        if (rec.asistenciaAuto && rec.asistenciaAuto[uKey]) {
+          rec.asistencia[uKey] = null;
+          rec.faltas[uKey] = 0;
+        }
         return;
       }
 
@@ -3032,6 +3153,7 @@ const App = {
     const course = this.getActiveCourse();
     if (!course) return;
     const currentUnit = this.attendanceActiveUnit;
+    if (!this._canEditAttendanceUnit(course, currentUnit)) return;
     const unitSessions = (course.attendanceSessions || []).filter(s => s.unidad === currentUnit);
     if (unitSessions.length === 0) return;
     (course.records || []).forEach(rec => {
@@ -3050,6 +3172,7 @@ const App = {
   clearAttendanceSession: function (sessionId) {
     const course = this.getActiveCourse();
     if (!course) return;
+    if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
     (course.records || []).forEach(rec => {
       if (rec.attendanceDays) {
         delete rec.attendanceDays[sessionId];
@@ -3065,6 +3188,7 @@ const App = {
     const course = this.getActiveCourse();
     if (!course) return;
     const u = this.attendanceActiveUnit;
+    if (!this._canEditAttendanceUnit(course, u)) return;
     const uKey = `u${u}`;
     const records = course.records || [];
 
@@ -3081,30 +3205,35 @@ const App = {
       const partInp = document.getElementById(`quick-part-${idx}`);
 
       if (asistInp && faltasInp) {
+        const hasAnyInput = (asistInp.value.trim() !== "" || faltasInp.value.trim() !== "" ||
+          (retInp && retInp.value.trim() !== "") || (justInp && justInp.value.trim() !== ""));
+
         let numAsist = Number(asistInp.value) || 0;
         let numFaltas = Number(faltasInp.value) || 0;
         let numRet = Number(retInp?.value) || 0;
         let numJust = Number(justInp?.value) || 0;
-        let numPart = Number(partInp?.value) || 0;
-
-        let pct = 0;
-        if (numAsist > totalClases && numAsist <= 100) {
-          pct = numAsist;
-        } else {
-          const effectiveAtt = numAsist + (numRet * 0.5) + numJust;
-          pct = Math.min(100, Math.max(0, Math.round((effectiveAtt / totalClases) * 100)));
-        }
-
-        const effectiveFaltas = numFaltas + Math.floor(numRet / 2);
 
         if (!rec.asistencia) rec.asistencia = {};
         if (!rec.faltas) rec.faltas = {};
         if (!rec.participacion) rec.participacion = {};
         if (!rec.asistenciaAuto) rec.asistenciaAuto = {};
 
-        rec.asistencia[uKey] = pct;
-        rec.faltas[uKey] = effectiveFaltas;
-        rec.participacion[uKey] = numPart;
+        if (!hasAnyInput) {
+          rec.asistencia[uKey] = null;
+          rec.faltas[uKey] = 0;
+        } else {
+          if (asistInp.value.trim() === "" && faltasInp.value.trim() !== "") {
+            numAsist = Math.max(0, totalClases - numFaltas);
+          }
+          const effectiveAtt = numAsist + (numRet * 0.5) + numJust;
+          const pct = Math.min(100, Math.max(0, Math.round((effectiveAtt / totalClases) * 100)));
+          const effectiveFaltas = numFaltas + Math.floor(numRet / 2);
+          rec.asistencia[uKey] = pct;
+          rec.faltas[uKey] = effectiveFaltas;
+        }
+        if (partInp && partInp.value.trim() !== "") {
+          rec.participacion[uKey] = Math.max(0, Number(partInp.value) || 0);
+        }
         rec.asistenciaAuto[uKey] = false;
       }
     });
@@ -3114,29 +3243,84 @@ const App = {
     this.showToast(`💾 Asistencias y faltas de Unidad ${u} sincronizadas con el Calificador.`);
   },
 
+  onQuickTotalClassesChange: function () {
+    const course = this.getActiveCourse();
+    if (!course || !course.records) return;
+    const totalClasesInp = document.getElementById("quickTotalClassesInput");
+    const totalClases = Math.max(1, Number(totalClasesInp?.value) || 10);
+    course.records.forEach((_, idx) => {
+      const asistInp = document.getElementById(`quick-asist-${idx}`);
+      if (asistInp) asistInp.max = String(totalClases);
+      this.onQuickRowInput(idx);
+    });
+  },
+
   onQuickRowInput: function (idx) {
     const totalClasesInp = document.getElementById("quickTotalClassesInput");
     const totalClases = Math.max(1, Number(totalClasesInp?.value) || 10);
 
     const asistInp = document.getElementById(`quick-asist-${idx}`);
+    const faltasInp = document.getElementById(`quick-faltas-${idx}`);
     const retInp = document.getElementById(`quick-ret-${idx}`);
     const justInp = document.getElementById(`quick-just-${idx}`);
     const previewChip = document.getElementById(`quick-preview-pct-${idx}`);
+    const statusCell = document.getElementById(`quick-status-${idx}`);
+    const rowEl = document.getElementById(`quick-row-${idx}`);
 
-    if (asistInp && previewChip) {
-      let numAsist = Number(asistInp.value) || 0;
-      let numRet = Number(retInp?.value) || 0;
-      let numJust = Number(justInp?.value) || 0;
+    const hasAnyInput = (asistInp && asistInp.value.trim() !== "") ||
+      (faltasInp && faltasInp.value.trim() !== "") ||
+      (retInp && retInp.value.trim() !== "") ||
+      (justInp && justInp.value.trim() !== "");
 
-      let pct = 0;
-      if (numAsist > totalClases && numAsist <= 100) {
-        pct = numAsist;
+    let numAsist = Number(asistInp?.value) || 0;
+    const numFaltas = Number(faltasInp?.value) || 0;
+    const numRet = Number(retInp?.value) || 0;
+    const numJust = Number(justInp?.value) || 0;
+
+    if (asistInp && asistInp.value.trim() === "" && faltasInp && faltasInp.value.trim() !== "") {
+      numAsist = Math.max(0, totalClases - numFaltas);
+    }
+
+    if (previewChip) {
+      if (!hasAnyInput) {
+        previewChip.textContent = "-";
+        previewChip.style.color = "var(--text-tertiary)";
       } else {
         const effectiveAtt = numAsist + (numRet * 0.5) + numJust;
-        pct = Math.min(100, Math.max(0, Math.round((effectiveAtt / totalClases) * 100)));
+        const pct = Math.min(100, Math.max(0, Math.round((effectiveAtt / totalClases) * 100)));
+        previewChip.textContent = `${pct}%`;
+        previewChip.style.color = pct >= 80 ? 'var(--color-green)' : (pct >= 60 ? 'var(--color-orange)' : 'var(--color-red)');
       }
-      previewChip.textContent = `${pct}%`;
-      previewChip.style.color = pct >= 80 ? 'var(--color-green)' : (pct >= 60 ? 'var(--color-orange)' : 'var(--color-red)');
+    }
+
+    const course = this.getActiveCourse();
+    const rec = course && course.records ? course.records[idx] : null;
+    if (course && rec && statusCell) {
+      const effectiveFaltas = numFaltas + Math.floor(numRet / 2);
+      const policy = MathEngine.getAttendancePolicy(course);
+      const { limiteFaltasActivo, consecuenciaActiva, maxFaltas, modoExceder, isSemestre, pierdeAsistencia: pierdeAsist, esSinDerecho: esSd } = policy;
+      const semFaltas = this.getStudentSemesterFaltas(rec, course, this.attendanceActiveUnit, effectiveFaltas);
+      const faltasEvaluadas = isSemestre ? semFaltas : effectiveFaltas;
+      const isExceeded = limiteFaltasActivo && consecuenciaActiva && (faltasEvaluadas > maxFaltas);
+
+      if (rowEl) {
+        rowEl.className = isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : '';
+      }
+      if (faltasInp) {
+        if (isExceeded) faltasInp.classList.add('cell-sd-text');
+        else faltasInp.classList.remove('cell-sd-text');
+      }
+      if (isExceeded) {
+        if (modoExceder === "perder_asistencia") {
+          statusCell.innerHTML = `<span class="status-badge status-reprobado" style="font-size: 11px; background: rgba(239, 68, 68, 0.12); color: var(--color-red);" title="${faltasEvaluadas} faltas (${isSemestre ? 'Semestre' : 'Unidad'}). Puntos de asistencia anulados (0 pts)">⚠️ Sin Pts Asist</span>`;
+        } else if (esSd && pierdeAsist) {
+          statusCell.innerHTML = `<span class="status-badge status-reprobado" style="font-size: 11px;" title="${faltasEvaluadas} faltas (${isSemestre ? 'Semestre' : 'Unidad'}). Sin derecho a examen y 0 pts asistencia">⛔ SD / 0 Pts</span>`;
+        } else {
+          statusCell.innerHTML = `<span class="status-badge status-reprobado" style="font-size: 11px;" title="${faltasEvaluadas} faltas (${isSemestre ? 'Semestre' : 'Unidad'}). Sin derecho a examen">⛔ Sin Derecho</span>`;
+        }
+      } else {
+        statusCell.innerHTML = '<span class="status-badge status-aprobado" style="font-size: 11px;">Aprobado</span>';
+      }
     }
   },
 
@@ -3192,6 +3376,8 @@ const App = {
     const studentsMap = this.getStudentsMap();
     const records = course.records || [];
     const isAuditReadOnly = this.isAdmin() && this.isSupervising && !this.supervisionEditMode;
+    const isUnitLocked = !!(course.lockedUnits && course.lockedUnits[uKey]);
+    const isAttReadOnly = isAuditReadOnly || isUnitLocked;
 
     const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
     const wAsist = Number(weights.asistencia) || 0;
@@ -3321,7 +3507,7 @@ const App = {
                 <span class="att-header-dayname">${this.escapeHtml(dateInfo.dayName)}</span>
                 <span class="att-header-daynum">${this.escapeHtml(dateInfo.dayNum)}/${this.escapeHtml(dateInfo.monthNum)}</span>
                 ${badgeTagHtml}
-                ${!isAuditReadOnly ? `
+                ${!isAttReadOnly ? `
                   <div class="att-header-actions">
                     <button type="button" class="btn-att-hdr-action" title="Marcar a todos Presentes (P) en esta fecha" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)">⚡</button>
                     <button type="button" class="btn-att-hdr-action" title="Dejar en blanco todas las casillas de esta fecha" onclick="App.clearAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">🧹</button>
@@ -3364,7 +3550,7 @@ const App = {
                   maxlength="1"
                   autocomplete="off"
                   spellcheck="false"
-                  ${isAuditReadOnly ? 'readonly style="cursor: default;"' : ''}
+                  ${isAttReadOnly ? 'readonly style="cursor: default;"' : ''}
                   title="${this.escapeHtml(student.nombre)} | ${safeFecha}: ${st || 'Sin registrar'} (Escribe P, F, R o J)"
                   onfocus="this.select()"
                   onkeydown="App.handleAttendanceInputKeydown(event, ${recIdx}, this.dataset.sessionId)"
@@ -3400,16 +3586,21 @@ const App = {
             pctColor = pct < 60 ? "var(--color-red)" : (pct < 80 ? "var(--color-orange)" : "var(--color-green)");
           }
 
+          const extraRet = Math.floor(r / 2);
+          const retTagHtml = extraRet > 0
+            ? ` <span style="font-size: 10px; color: var(--color-orange); font-weight: 700;" title="${f} falta(s) + ${extraRet} por ${r} retardo(s) = ${effectiveFaltas} faltas efectivas">+${extraRet}R</span>`
+            : '';
+
           studentRowsHtml += `
-            <tr class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
+            <tr id="att-row-${recIdx}" class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
               <td class="col-sabana-col-1 col-sticky-index" style="text-align: center; font-size: 12px; color: var(--text-tertiary);">${recIdx + 1}</td>
               <td class="col-sabana-col-2 col-sticky-mat" style="font-weight: 600; font-family: monospace; font-size: 12.5px;">${this.escapeHtml(rec.matricula)}</td>
               <td class="col-sabana-col-3 col-sticky-name" style="font-weight: 500; font-size: 13px;" title="${this.escapeHtml(student.nombre)}">${this.escapeHtml(student.nombre)}</td>
               ${sessionCellsHtml}
               <td class="col-summary-num"><span id="row-p-${recIdx}">${p}</span></td>
-              <td class="col-summary-num col-summary-f ${f > 0 ? 'has-faltas' : ''}">
+              <td class="col-summary-num col-summary-f ${effectiveFaltas > 0 ? 'has-faltas' : ''}">
                 <span id="row-f-${recIdx}">
-                  ${f}${isSemestre ? ` <span style="font-size: 10px; opacity: 0.75;" title="Faltas acumuladas en el semestre: ${semFaltas} (Límite: ${maxFaltas})">(${semFaltas})</span>` : ''}
+                  ${f}${retTagHtml}${isSemestre ? ` <span style="font-size: 10px; opacity: 0.75;" title="Faltas acumuladas en el semestre: ${semFaltas} (Límite: ${maxFaltas})">(${semFaltas})</span>` : ''}
                 </span>
               </td>
               <td class="col-summary-num"><span id="row-r-${recIdx}">${r}</span></td>
@@ -3461,8 +3652,9 @@ const App = {
           <div class="attendance-table-info-bar" style="display: flex; align-items: center; justify-content: space-between; margin: 6px 0 4px 0; padding: 2px 4px; flex-wrap: wrap; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">
               <span>📅 Fechas de Clase • Unidad ${currentUnit} (${unitSessions.length} sesiones registradas)</span>
+              ${isUnitLocked ? `<span class="status-badge status-pending" style="font-size: 11px;">🔒 Unidad ${currentUnit} bloqueada</span>` : ''}
             </div>
-            ${!isAuditReadOnly ? `
+            ${!isAttReadOnly ? `
               <button type="button" class="btn btn-sm btn-outline-primary" onclick="App.promptAddAttendanceDate()" title="Añadir otra fecha de clase a esta unidad" style="border-radius: 6px; font-size: 12px; font-weight: 700; padding: 4px 12px; display: inline-flex; align-items: center; gap: 5px;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Añadir Fecha
@@ -3497,7 +3689,7 @@ const App = {
                   </td>
                   ${footerCellsHtml}
                   <td colspan="4" style="text-align: center; font-size: 12px; font-weight: 600; color: var(--text-secondary);">Promedio U${currentUnit}:</td>
-                  <td style="text-align: center; font-weight: 800; color: var(--color-green); font-size: 13px;">${overallPct}</td>
+                  <td id="att-footer-overall-pct" style="text-align: center; font-weight: 800; color: var(--color-green); font-size: 13px;">${overallPct}</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -3527,7 +3719,7 @@ const App = {
             <div class="session-pill ${isCurrentSess ? 'active' : ''}" data-session-id="${safeSid}" onclick="App.setAttendanceActiveSession(this.dataset.sessionId)">
               <span class="session-pill-date">${this.escapeHtml(s.fecha || '')}</span>
               <span class="session-pill-title">${this.escapeHtml(s.tema || `Clase ${sIdx + 1}`)}</span>
-              ${!isAuditReadOnly ? `
+              ${!isAttReadOnly ? `
                 <button type="button" class="btn-delete-session" title="Eliminar esta clase" onclick="event.stopPropagation(); App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">✕</button>
               ` : ''}
             </div>
@@ -3589,23 +3781,23 @@ const App = {
               <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
               <td style="width: 220px; text-align: center;">
                 <div class="attendance-pills-group" data-session-id="${safeActiveSid}">
-                  <button type="button" class="btn-att-pill att-p ${status === 'P' ? 'active' : ''}" 
+                  <button type="button" class="btn-att-pill att-p ${status === 'P' ? 'active' : ''}" ${isAttReadOnly ? 'disabled' : ''}
                     title="Presente" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'P')">P</button>
-                  <button type="button" class="btn-att-pill att-f ${status === 'F' ? 'active' : ''}" 
+                  <button type="button" class="btn-att-pill att-f ${status === 'F' ? 'active' : ''}" ${isAttReadOnly ? 'disabled' : ''}
                     title="Falta" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'F')">F</button>
-                  <button type="button" class="btn-att-pill att-r ${status === 'R' ? 'active' : ''}" 
+                  <button type="button" class="btn-att-pill att-r ${status === 'R' ? 'active' : ''}" ${isAttReadOnly ? 'disabled' : ''}
                     title="Retardo (0.5 falta)" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'R')">R</button>
-                  <button type="button" class="btn-att-pill att-j ${status === 'J' ? 'active' : ''}" 
+                  <button type="button" class="btn-att-pill att-j ${status === 'J' ? 'active' : ''}" ${isAttReadOnly ? 'disabled' : ''}
                     title="Justificado" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'J')">J</button>
                 </div>
               </td>
               <td style="width: 140px; text-align: center;">
                 <div class="part-stepper-control" data-session-id="${safeActiveSid}">
-                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, -1)" title="Restar participación" ${partCount <= 0 ? 'disabled' : ''}>−</button>
+                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, -1)" title="Restar participación" ${isAttReadOnly || partCount <= 0 ? 'disabled' : ''}>−</button>
                   <span class="part-count-badge ${partCount > 0 ? 'has-parts' : ''}">
                     ${partCount > 0 ? partCount : '0'}
                   </span>
-                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 1)" title="Sumar participación">+</button>
+                  <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 1)" title="Sumar participación" ${isAttReadOnly ? 'disabled' : ''}>+</button>
                 </div>
               </td>
               <td style="width: 180px; text-align: right;">
@@ -3626,10 +3818,12 @@ const App = {
           <div class="sessions-top-bar">
             <div class="session-pills-scroll">
               ${sessionPillsHtml}
-              <button type="button" class="btn-add-session-pill" onclick="App.addAttendanceSession()" title="Agregar nueva sesión de clase">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Nueva Clase
-              </button>
+              ${!isAttReadOnly ? `
+                <button type="button" class="btn-add-session-pill" onclick="App.addAttendanceSession()" title="Agregar nueva sesión de clase">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  Nueva Clase
+                </button>
+              ` : ''}
             </div>
           </div>
 
@@ -3637,12 +3831,12 @@ const App = {
             <div class="session-meta-inputs">
               <div class="meta-field">
                 <label>Fecha:</label>
-                <input type="date" class="form-control form-control-sm" value="${safeActiveFecha}" 
+                <input type="date" class="form-control form-control-sm" value="${safeActiveFecha}" ${isAttReadOnly ? 'disabled' : ''}
                   onchange="App.updateAttendanceSessionMeta(this.closest('[data-session-id]').dataset.sessionId, 'fecha', this.value)" />
               </div>
               <div class="meta-field" style="flex: 1; min-width: 180px;">
                 <label>Tema de Clase:</label>
-                <input type="text" class="form-control form-control-sm" placeholder="Tema visto hoy (opcional)" 
+                <input type="text" class="form-control form-control-sm" placeholder="Tema visto hoy (opcional)" ${isAttReadOnly ? 'readonly' : ''}
                   value="${this.escapeHtml(activeSession.tema || '')}" 
                   onchange="App.updateAttendanceSessionMeta(this.closest('[data-session-id]').dataset.sessionId, 'tema', this.value)" />
               </div>
@@ -3656,11 +3850,13 @@ const App = {
               <span class="stat-pill-pct"><b>${classPct}</b> Asistencia Hoy</span>
             </div>
 
-            <div class="session-actions-right">
-              <button class="btn btn-sm btn-default" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)" title="Marcar a todos con Presente (P)">
-                ⚡ Marcar Todos Presentes
-              </button>
-            </div>
+            ${!isAttReadOnly ? `
+              <div class="session-actions-right">
+                <button class="btn btn-sm btn-default" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)" title="Marcar a todos con Presente (P)">
+                  ⚡ Marcar Todos Presentes
+                </button>
+              </div>
+            ` : (isUnitLocked ? `<span class="status-badge status-pending" style="font-size: 11px;">🔒 Unidad ${currentUnit} bloqueada</span>` : '')}
           </div>
 
           <div class="notion-table-wrapper" style="margin-top: 12px;">
@@ -3695,9 +3891,12 @@ const App = {
         const fVal = (rec.faltas && rec.faltas[uKey] !== undefined) ? rec.faltas[uKey] : "";
         const pVal = (rec.participacion && rec.participacion[uKey] !== undefined) ? rec.participacion[uKey] : "";
 
-        let numF = (fVal !== "" && fVal !== null) ? Number(fVal) : 0;
-        let numA = (aVal !== "" && aVal !== null) ? Number(aVal) : (totalClases - numF);
-        if (numA < 0) numA = 0;
+        const hasStoredAsist = (aVal !== "" && aVal !== null);
+        const hasStoredFaltas = (fVal !== "" && fVal !== null);
+        const numF = hasStoredFaltas ? Number(fVal) : 0;
+        const initAsistDays = hasStoredAsist
+          ? Math.max(0, Math.min(totalClases, Math.round((Number(aVal) / 100) * totalClases)))
+          : (hasStoredFaltas ? Math.max(0, totalClases - numF) : "");
 
         const semFaltas = this.getStudentSemesterFaltas(rec, course, currentUnit, numF);
         const faltasEvaluadas = isSemestre ? semFaltas : numF;
@@ -3715,36 +3914,36 @@ const App = {
         }
 
         quickRowsHtml += `
-          <tr class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
+          <tr id="quick-row-${recIdx}" class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
             <td class="col-index" style="width: 40px; text-align: center;">${recIdx + 1}</td>
             <td class="col-matricula" style="width: 130px; font-weight: 600;">${this.escapeHtml(rec.matricula)}</td>
             <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
             <td style="width: 100px; text-align: center;">
-              <input type="number" min="0" max="100" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
-                value="${this.safeNumVal(numA)}" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+              <input type="number" min="0" max="${totalClases}" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
+                value="${this.safeNumVal(initAsistDays)}" placeholder="-" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 90px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-faltas-${recIdx}" class="cell-input ${isExceeded ? 'cell-sd-text' : ''}" style="text-align: center; font-weight: 600;"
-                value="${this.safeNumVal(fVal)}" placeholder="0" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+                value="${this.safeNumVal(fVal)}" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 80px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-ret-${recIdx}" class="cell-input" style="text-align: center;" 
-                value="" placeholder="0" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+                value="" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 80px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-just-${recIdx}" class="cell-input" style="text-align: center;" 
-                value="" placeholder="0" oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
+                value="" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 90px; text-align: center;">
-              <span id="quick-preview-pct-${recIdx}" class="summary-chip" style="font-weight: 700;">
-                ${aVal !== "" && aVal !== null ? this.safeNumVal(aVal) + '%' : '-'}
+              <span id="quick-preview-pct-${recIdx}" class="summary-chip" style="font-weight: 700; ${hasStoredAsist ? '' : 'color: var(--text-tertiary);'}">
+                ${hasStoredAsist ? this.safeNumVal(aVal) + '%' : '-'}
               </span>
             </td>
             <td style="width: 100px; text-align: center;">
               <input type="number" min="0" max="999" id="quick-part-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600; color: var(--uat-orange);" 
-                value="${this.safeNumVal(pVal)}" placeholder="0" onfocus="this.select()" />
+                value="${this.safeNumVal(pVal)}" placeholder="-" ${isAttReadOnly ? 'readonly' : ''} onfocus="this.select()" />
             </td>
-            <td style="width: 120px; text-align: center;">
+            <td id="quick-status-${recIdx}" style="width: 120px; text-align: center;">
               ${statusBadgeHtml}
             </td>
           </tr>
@@ -3757,15 +3956,17 @@ const App = {
             <div style="display: flex; align-items: center; gap: 6px;">
               <label style="font-size: 12.5px; font-weight: 600; color: var(--text-secondary);">Total de Clases Impartidas en Unidad ${currentUnit}:</label>
               <input type="number" min="1" max="100" id="quickTotalClassesInput" class="form-control" style="width: 70px; text-align: center; font-weight: 700;" 
-                value="${this.safeNumVal(totalClases)}" />
+                value="${this.safeNumVal(totalClases)}" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickTotalClassesChange()" />
             </div>
             <p style="font-size: 11.5px; color: var(--text-tertiary); margin: 0;">
-              Captura las faltas y asistencias de tu lista en papel. El porcentaje (%) se recalculará automáticamente.
+              Captura días asistidos y faltas de tu lista en papel. El porcentaje (%) se calcula sobre el total de clases.
             </p>
           </div>
-          <button class="btn btn-primary" onclick="App.saveQuickAttendance()" title="Guardar cambios y actualizar el Calificador institucional">
-            💾 Guardar y Aplicar a Calificador
-          </button>
+          ${!isAttReadOnly ? `
+            <button class="btn btn-primary" onclick="App.saveQuickAttendance()" title="Guardar cambios y actualizar el Calificador institucional">
+              💾 Guardar y Aplicar a Calificador
+            </button>
+          ` : `<span class="status-badge status-pending" style="font-size: 11px;">🔒 ${isUnitLocked ? `Unidad ${currentUnit} bloqueada` : 'Solo Lectura'}</span>`}
         </div>
 
         <div class="notion-table-wrapper" style="margin-top: 12px;">
@@ -3831,7 +4032,7 @@ const App = {
             </p>
           </div>
           <div class="gradebook-actions-col">
-            ${!isAuditReadOnly ? `
+            ${!isAttReadOnly ? `
               <button class="btn btn-primary" onclick="App.promptAddAttendanceDate()" title="Agregar nueva fecha de clase">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Nueva Fecha
@@ -4181,10 +4382,28 @@ const App = {
           ${unitFormulaHtml}
         </div>
 
-        <div style="background: var(--bg-secondary); padding: 14px; border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;">
+        <div style="background: var(--bg-secondary); padding: 14px; border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; margin-bottom: 14px;">
           <b style="color: var(--accent-color);">// Evaluación Final:</b><br />
           if(round(mean(${unitListStr}, Proyecto) + (PuntosExtra * 5)) > 100, 100, round(...))
         </div>
+
+        ${(() => {
+        const policy = MathEngine.getAttendancePolicy(course);
+        const ambitoTxt = policy.isSemestre ? "Semestral" : "Por Unidad";
+        const sancionTxt = policy.consecuenciaActiva ? this.getModoExcederLabel(policy.modoExceder) : "Solo Informativo";
+        return `
+          <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 14px; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div style="font-size: 12.5px; line-height: 1.5;">
+              <b style="color: var(--uat-blue-night);">🛡️ Política de Límite de Faltas:</b>
+              ${policy.limiteFaltasActivo
+                ? `<span style="color: var(--color-red); font-weight: 700;">Activa (${ambitoTxt} • Máx ${policy.maxFaltas} faltas • ${this.escapeHtml(sancionTxt)})</span>`
+                : `<span style="color: var(--text-tertiary);">Desactivada (Solo registro informativo)</span>`
+              }
+            </div>
+            <button type="button" class="btn btn-sm btn-default" onclick="App.openManageCourseModal()">⚙️ Ajustar en Materia</button>
+          </div>
+        `;
+      })()}
       </div>
     `;
   },
@@ -4472,7 +4691,7 @@ const App = {
       const hasEval = evalVal !== null && evalVal !== undefined;
       const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]);
       const displayVal = isSd
-        ? (calcs.esReprobarCero ? "SD (0)" : (hasEval ? `SD (${evalVal})` : "SD"))
+        ? (hasEval ? (calcs.esReprobarCero ? "SD (0)" : `SD (${evalVal})`) : "SD")
         : (hasEval ? evalVal : "-");
 
       if (valEl) {
@@ -4938,7 +5157,7 @@ const App = {
       const uGrade = calcs.evalU[u];
       const hasUGrade = uGrade !== null && uGrade !== undefined;
       const displayUGrade = isSd
-        ? (calcs.esReprobarCero ? "SD (0)" : (hasUGrade ? `SD (${uGrade})` : "SD"))
+        ? (hasUGrade ? (calcs.esReprobarCero ? "SD (0)" : `SD (${uGrade})`) : "SD")
         : (hasUGrade ? uGrade : "-");
 
       let badgeColor = "var(--color-green)";
@@ -5086,7 +5305,7 @@ const App = {
       const uGrade = calcs.evalU[u];
       const hasUGrade = uGrade !== null && uGrade !== undefined;
       const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]);
-      const sdLabel = calcs.esReprobarCero ? "⛔ SD (0)" : (hasUGrade ? `⛔ SD (${uGrade})` : "⛔ SD");
+      const sdLabel = hasUGrade ? (calcs.esReprobarCero ? "⛔ SD (0)" : `⛔ SD (${uGrade})`) : "⛔ SD";
       const displayUGrade = hasUGrade ? uGrade : "-";
 
       let badgeColor = "var(--color-green)";
@@ -5197,15 +5416,20 @@ const App = {
           ${lookupUnitIndices.map(u => {
       const ev = calcs.evalU[u];
       const hasEv = ev !== null && ev !== undefined;
-      const evColor = hasEv ? (ev >= 70 ? 'var(--color-green)' : (ev >= 60 ? 'var(--color-orange)' : 'var(--color-red)')) : 'var(--text-tertiary)';
-      const evDisplay = hasEv ? ev : '-';
+      const isSd = !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]);
+      const isAsistPerdida = !!(calcs.asistenciaPerdidaU && calcs.asistenciaPerdidaU[u]);
+      const evColor = isSd ? 'var(--color-red)' : (hasEv ? (ev >= 70 ? 'var(--color-green)' : (ev >= 60 ? 'var(--color-orange)' : 'var(--color-red)')) : 'var(--text-tertiary)');
+      const evDisplay = isSd ? (hasEv ? (calcs.esReprobarCero ? 'SD (0)' : `SD (${ev})`) : 'SD') : (hasEv ? ev : '-');
       const fVal = (rec.firmas && rec.firmas[`u${u}`] !== null && rec.firmas[`u${u}`] !== undefined && rec.firmas[`u${u}`] !== "") ? rec.firmas[`u${u}`] : '-';
       const eVal = (rec.examenes && rec.examenes[`u${u}`] !== null && rec.examenes[`u${u}`] !== undefined && rec.examenes[`u${u}`] !== "") ? rec.examenes[`u${u}`] : '-';
+      const aVal = (rec.asistencia && rec.asistencia[`u${u}`] !== null && rec.asistencia[`u${u}`] !== undefined && rec.asistencia[`u${u}`] !== "") ? `${rec.asistencia[`u${u}`]}%` : '-';
+      const showAsistInfo = Number(course.gradingWeights?.asistencia || 0) > 0 || isAsistPerdida;
       return `
               <div>
                 <div style="font-size: 10.5px; color: var(--text-tertiary);">U${u}</div>
                 <div style="font-size: 14px; font-weight: bold; color: ${evColor};">${evDisplay}</div>
                 <div style="font-size: 10px; color: var(--text-secondary);">${fVal} f / ${eVal} ex</div>
+                ${showAsistInfo ? `<div style="font-size: 9.5px; color: ${isAsistPerdida ? 'var(--color-red)' : 'var(--text-tertiary)'};">${isAsistPerdida ? '⚠️ 0 pts asist' : `Asist: ${aVal}`}</div>` : ''}
               </div>
             `;
     }).join('')}
@@ -5707,6 +5931,8 @@ const App = {
     }
     const partWrapper = document.getElementById("manageCoursePartInputsWrapper");
     if (partWrapper) partWrapper.style.display = inpP > 0 ? "block" : "none";
+    const selModo = document.getElementById("manageModoExcederSelect");
+    if (selModo) this.onModoExcederChange(selModo.value);
   },
 
   resetWeightsToDefault: function () {
@@ -5752,25 +5978,35 @@ const App = {
   onModoExcederChange: function (val) {
     const p = document.getElementById("manageModoExcederExplicacion");
     if (!p) return;
+    let html = "";
     switch (val) {
       case "perder_asistencia":
-        p.innerHTML = "💡 <b>Perder Asistencia:</b> Si el alumno supera el límite de faltas, los puntos de asistencia se anulan (0 pts), pero sus firmas y examen se califican con normalidad.";
+        html = "💡 <b>Perder Asistencia:</b> Si el alumno supera el límite de faltas, los puntos de asistencia se anulan (0 pts), pero sus firmas y examen se califican con normalidad.";
         break;
       case "alerta_sd":
-        p.innerHTML = "💡 <b>Alerta SD:</b> Se muestra un aviso preventivo de Sin Derecho (⛔ SD) para que el maestro decida si permite o no presentar el examen.";
+        html = "💡 <b>Alerta SD:</b> Se muestra un aviso preventivo de Sin Derecho (⛔ SD) para que el maestro decida si permite o no presentar el examen.";
         break;
       case "reprobar_cero":
-        p.innerHTML = "💡 <b>Estricto:</b> Se asigna 0 de calificación y se cancela la unidad automáticamente por inasistencias.";
+        html = "💡 <b>Estricto:</b> Se asigna 0 de calificación y se cancela la unidad automáticamente por inasistencias.";
         break;
       case "ambas_alerta":
-        p.innerHTML = "💡 <b>Combinado:</b> Se anulan los puntos de asistencia (0 pts) y se coloca la alerta de Sin Derecho a Examen (⛔ SD).";
+        html = "💡 <b>Combinado:</b> Se anulan los puntos de asistencia (0 pts) y se coloca la alerta de Sin Derecho a Examen (⛔ SD).";
         break;
       case "ambas_cero":
-        p.innerHTML = "💡 <b>Estricto Total:</b> Se anula la asistencia (0 pts) y se asigna 0 en la unidad por exceder inasistencias.";
+        html = "💡 <b>Estricto Total:</b> Se anula la asistencia (0 pts) y se asigna 0 en la unidad por exceder inasistencias.";
         break;
       default:
-        p.innerHTML = "";
+        html = "";
     }
+    const pierdenAsist = (val === "perder_asistencia" || val === "ambas_alerta" || val === "ambas_cero");
+    const toggleCriterios = document.getElementById("manageToggleCriterios");
+    const wAsist = (toggleCriterios && toggleCriterios.checked)
+      ? (Number(document.getElementById("manageWeightAsist")?.value) || 0)
+      : 0;
+    if (pierdenAsist && wAsist <= 0) {
+      html += `<div style="margin-top:6px; color:var(--color-red); font-weight:600;">⚠️ Atención: El criterio de Asistencia tiene 0% en Ponderaciones. Activa "Ponderaciones Personalizadas" y asigna un % mayor a 0 a Asistencia para que se descuenten puntos en la calificación final.</div>`;
+    }
+    p.innerHTML = html;
   },
 
   onManageUnitsInputDirect: function (val) {
@@ -5868,6 +6104,8 @@ const App = {
     const inpP = Number(document.getElementById("manageWeightPart")?.value) || (course?.gradingWeights?.participacion ? Number(course.gradingWeights.participacion) : 0);
     const partWrapper = document.getElementById("manageCoursePartInputsWrapper");
     if (partWrapper) partWrapper.style.display = inpP > 0 ? "block" : "none";
+    const selModo = document.getElementById("manageModoExcederSelect");
+    if (selModo) this.onModoExcederChange(selModo.value);
   },
 
   _syncManageModalInputFirmas: function (uKey, val) {
@@ -6148,6 +6386,9 @@ const App = {
           }
         }
       });
+      for (let u = 1; u <= newCount; u++) {
+        this.recalculateAttendanceForUnit(course, u);
+      }
     }
 
     // Sincronizar en memoria sobre el docente objetivo (sin contaminar al admin en modo supervisión)
@@ -6211,6 +6452,13 @@ const App = {
     this.closeManageCourseModal();
     this.render();
     this.showToast(`¡Ajustes guardados! Materia configurada con ${newCount} unidades y sincronizada en la nube.`);
+    const asistCfgSaved = course.asistenciaConfig || {};
+    const modoSaved = asistCfgSaved.modoExceder || "ninguna";
+    if (asistCfgSaved.limiteFaltasActivo && asistCfgSaved.consecuenciaActiva &&
+        ['perder_asistencia', 'ambas_alerta', 'ambas_cero'].includes(modoSaved) &&
+        Number(course.gradingWeights?.asistencia || 0) <= 0) {
+      this.showToast("⚠️ Aviso: Activaste 'Perder Puntos de Asistencia', pero Asistencia vale 0%. Asígnale un % en Ponderaciones para descontar puntos.", "warning");
+    }
   },
 
   // Ajuste rápido e instantáneo de unidades directo desde la barra de calificaciones

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const MathEngine = require("../math_engine.js");
+globalThis.MathEngine = MathEngine;
 const Exporter = require("../exporter.js");
 const App = require("../app.js");
 
@@ -346,4 +347,138 @@ test("Seguridad: safeNumVal, sanitizeSessionId y sanitizeBackupPayload bloquean 
   assert.equal(rec.attendanceDays[sess.id], "P");
   assert.equal(rec.attendanceDays.s2, undefined);
   assert.equal(rec.proyecto, null);
+});
+
+test("A3: alerta y pérdida de asistencia se activan desde que excede faltas (antes y después de firmas/examen)", () => {
+  const course = {
+    unidadesCount: 2,
+    firmasMaxConfig: { u1: 10, u2: 10 },
+    gradingWeights: { firmas: 40, examen: 40, asistencia: 20, participacion: 0 },
+    asistenciaConfig: {
+      limiteFaltasActivo: true,
+      consecuenciaActiva: true,
+      ambitoLimite: "unidad",
+      maxFaltas: 3,
+      modoExceder: "ambas_alerta"
+    }
+  };
+  // Sin firmas ni examen aún, pero con 4 faltas > 3
+  const earlyRec = { matricula: "A1", firmas: {}, examenes: {}, asistencia: { u1: 60 }, faltas: { u1: 4 } };
+  const earlyRes = MathEngine.calculateStudentGrades(earlyRec, course);
+  assert.equal(earlyRes.evalU[1], null);
+  assert.equal(earlyRes.asistenciaPerdidaU[1], true);
+  assert.equal(earlyRes.isSinDerechoU[1], true);
+
+  // Al capturar firmas y examen completos, los 20 pts de asistencia siguen cancelados (eval = 80, no 100)
+  const gradedRec = { matricula: "A1", firmas: { u1: 10 }, examenes: { u1: 100 }, asistencia: { u1: 100 }, faltas: { u1: 4 } };
+  const gradedRes = MathEngine.calculateStudentGrades(gradedRec, course);
+  assert.equal(gradedRes.evalU[1], 80);
+  assert.equal(gradedRes.evalFinal, 80);
+
+  // Ámbito semestral con perder_asistencia también cancela U2 aunque U2 no tenga asistencia capturada aún
+  const courseSem = {
+    ...course,
+    asistenciaConfig: {
+      limiteFaltasActivo: true,
+      consecuenciaActiva: true,
+      ambitoLimite: "semestre",
+      maxFaltas: 4,
+      modoExceder: "perder_asistencia"
+    }
+  };
+  const semRec = { matricula: "A2", firmas: { u1: 10 }, examenes: { u1: 100 }, asistencia: { u1: 100 }, faltas: { u1: 3, u2: 2 } };
+  const semRes = MathEngine.calculateStudentGrades(semRec, courseSem);
+  assert.equal(semRes.excedeSemestre, true);
+  assert.equal(semRes.asistenciaPerdidaU[1], true);
+  assert.equal(semRes.asistenciaPerdidaU[2], true);
+  assert.equal(semRes.evalU[1], 80);
+});
+
+test("A4 y A5: _canEditAttendanceUnit protege bloqueos/auditoría y recalculateAttendanceForUnit limpia faltas fantasma", () => {
+  const course = {
+    unidadesCount: 2,
+    lockedUnits: { u1: true, u2: false },
+    attendanceSessions: [],
+    records: [
+      {
+        matricula: "A1",
+        asistencia: { u1: 75, u2: 60 },
+        faltas: { u1: 3, u2: 4 },
+        asistenciaAuto: { u1: true, u2: false }
+      }
+    ]
+  };
+
+  // Estado normal: U1 bloqueada -> false; U2 libre -> true
+  assert.equal(App._canEditAttendanceUnit(course, 1, true), false);
+  assert.equal(App._canEditAttendanceUnit(course, 2, true), true);
+
+  // Modo Auditoría (solo lectura) bloquea incluso U2
+  const prevSup = App.isSupervising;
+  const prevEdit = App.supervisionEditMode;
+  App.isSupervising = true;
+  App.supervisionEditMode = false;
+  assert.equal(App._canEditAttendanceUnit(course, 2, true), false);
+  App.isSupervising = prevSup;
+  App.supervisionEditMode = prevEdit;
+
+  // A5: Al quedar en 0 sesiones, limpia faltas fantasma de auto-sync (u1) y respeta captura manual (u2)
+  App.recalculateAttendanceForUnit(course, 1);
+  App.recalculateAttendanceForUnit(course, 2);
+  assert.equal(course.records[0].asistencia.u1, null);
+  assert.equal(course.records[0].faltas.u1, 0);
+  assert.equal(course.records[0].asistencia.u2, 60);
+  assert.equal(course.records[0].faltas.u2, 4);
+});
+
+test("A7 y A10: deduplicación conserva participaciones y calendario oficial migra marcas y asigna huecos correctamente", () => {
+  const course = {
+    periodo: "2026 - 3 OTOÑO",
+    unidadesCount: 3,
+    unitDates: {
+      u1: { inicio: "2026-08-17", fin: "2026-09-11" },
+      // Hueco intencional: 2026-09-14..2026-09-18
+      u2: { inicio: "2026-09-21", fin: "2026-10-16" },
+      // Hueco intencional: 2026-10-19..2026-10-23
+      u3: { inicio: "2026-10-26", fin: "2026-11-27" }
+    },
+    attendanceSessions: [
+      { id: "old_1", unidad: 1, fecha: "2026-08-17", tema: "Manual 1" },
+      { id: "old_1_dup", unidad: 1, fecha: "2026-08-17", tema: "Manual Dup" }
+    ],
+    records: [
+      {
+        matricula: "A1",
+        attendanceDays: { old_1: "F" },
+        participationDays: { old_1: 2, old_1_dup: 3 }
+      }
+    ]
+  };
+
+  // A7 Parte 1: deduplicar suma participationDays
+  App.deduplicateCourseAttendanceSessions(course);
+  assert.equal(course.attendanceSessions.length, 1);
+  const keptId = course.attendanceSessions[0].id;
+  assert.equal(course.records[0].attendanceDays[keptId], "F");
+  assert.equal(course.records[0].participationDays[keptId], 5);
+
+  // A7 Parte 2 + A10: regenerar calendario oficial conserva marcas por fecha y ubica huecos
+  const prevDebouncedSave = App.debouncedSave;
+  App.debouncedSave = () => {};
+  try {
+    App.populateOfficialSemesterSessions(course, true);
+  } finally {
+    App.debouncedSave = prevDebouncedSave;
+  }
+
+  assert.equal(course.records[0].attendanceDays["sess_uat_20260817"], "F");
+  assert.equal(course.records[0].participationDays["sess_uat_20260817"], 5);
+  assert.equal(course.records[0].faltas.u1, 1);
+
+  const gap1Session = course.attendanceSessions.find(s => s.fecha === "2026-09-14");
+  const gap2Session = course.attendanceSessions.find(s => s.fecha === "2026-10-19");
+  assert.ok(gap1Session);
+  assert.ok(gap2Session);
+  assert.equal(gap1Session.unidad, 1);
+  assert.equal(gap2Session.unidad, 2); // Antes caía incorrectamente en U1
 });

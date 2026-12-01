@@ -30,7 +30,7 @@ const Exporter = {
         const getEval = (u) => {
           const hasVal = calcs.evalU[u] !== null && calcs.evalU[u] !== undefined;
           if (calcs.isSinDerechoU && calcs.isSinDerechoU[u]) {
-            return calcs.esReprobarCero ? "SD (0)" : (hasVal ? `SD (${calcs.evalU[u]})` : "SD");
+            return hasVal ? (calcs.esReprobarCero ? "SD (0)" : `SD (${calcs.evalU[u]})`) : "SD";
           }
           return hasVal ? calcs.evalU[u] : "-";
         };
@@ -77,7 +77,7 @@ const Exporter = {
         const getEval = (u) => {
           const hasVal = calcs.evalU[u] !== null && calcs.evalU[u] !== undefined;
           if (calcs.isSinDerechoU && calcs.isSinDerechoU[u]) {
-            return calcs.esReprobarCero ? "SD (0)" : (hasVal ? `SD (${calcs.evalU[u]})` : "SD");
+            return hasVal ? (calcs.esReprobarCero ? "SD (0)" : `SD (${calcs.evalU[u]})`) : "SD";
           }
           return hasVal ? calcs.evalU[u] : "";
         };
@@ -271,6 +271,7 @@ const Exporter = {
       "Tot. Faltas (F)",
       "Tot. Retardos (R)",
       "Tot. Justificados (J)",
+      "Faltas Efectivas (F + R/2)",
       "% Asistencia",
       "Estatus Derecho"
     ];
@@ -293,7 +294,7 @@ const Exporter = {
 
       const totalMarked = p + f + r + j;
       const effectiveP = p + (r * 0.5) + j;
-      const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectiveP / totalMarked) * 100))) : 100;
+      const pct = totalMarked > 0 ? Math.min(100, Math.max(0, Math.round((effectiveP / totalMarked) * 100))) : null;
       const effectiveF = f + Math.floor(r / 2);
 
       const semFaltas = (typeof MathEngine !== "undefined")
@@ -308,6 +309,8 @@ const Exporter = {
         if (policy.modoExceder === "perder_asistencia") estatus = "SIN PUNTOS ASISTENCIA";
         else if (policy.modoExceder === "alerta_sd") estatus = "SIN DERECHO (SD)";
         else if (policy.modoExceder === "reprobar_cero") estatus = "SIN DERECHO (CALIF 0)";
+        else if (policy.modoExceder === "ambas_alerta") estatus = "SD + SIN PTS ASISTENCIA";
+        else if (policy.modoExceder === "ambas_cero") estatus = "CALIF 0 + SIN PTS ASISTENCIA";
         else estatus = "SIN DERECHO / SIN ASIST";
       }
 
@@ -320,7 +323,8 @@ const Exporter = {
         f,
         r,
         j,
-        `${pct}%`,
+        effectiveF,
+        pct !== null ? `${pct}%` : "-",
         estatus
       ];
     });
@@ -345,8 +349,9 @@ const Exporter = {
         { wch: 14 },
         { wch: 14 },
         { wch: 16 },
+        { wch: 22 },
         { wch: 14 },
-        { wch: 16 }
+        { wch: 24 }
       ];
 
       XLSX.utils.book_append_sheet(wb, ws, `Asistencia U${currentUnit}`);

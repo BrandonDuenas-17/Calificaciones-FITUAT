@@ -154,10 +154,19 @@ const MathEngine = {
       const hasPart = part !== null && wPart > 0;
       const hasAcademicWeights = (wFirmas > 0 || wExamen > 0 || wPart > 0);
 
-      if (hasFirmas || hasExamen || hasPart || (!hasAcademicWeights && hasAsist)) {
-        const excedeUnidad = policy.limiteFaltasActivo && policy.consecuenciaActiva && !policy.isSemestre && (faltas > policy.maxFaltas);
-        const estaSancionado = policy.isSemestre ? excedeSemestre : excedeUnidad;
+      // Evaluar sanciones por límite de faltas incluso antes de capturar firmas/examen
+      const excedeUnidad = policy.limiteFaltasActivo && policy.consecuenciaActiva && !policy.isSemestre && (faltas > policy.maxFaltas);
+      const estaSancionado = policy.isSemestre ? excedeSemestre : excedeUnidad;
+      const pierdeAsistEnU = !!(estaSancionado && policy.pierdeAsistencia && wAsist > 0);
+      const sinDerechoEnU = !!(estaSancionado && policy.esSinDerecho);
 
+      asistenciaPerdidaU[u] = pierdeAsistEnU;
+      isSinDerechoU[u] = sinDerechoEnU;
+      if (sinDerechoEnU) {
+        hasAnySinDerecho = true;
+      }
+
+      if (hasFirmas || hasExamen || hasPart || (!hasAcademicWeights && hasAsist)) {
         let puntajeFirmas = 0;
         if (hasFirmas && maxF > 0 && wFirmas > 0) {
           const numF = Math.max(0, Number(firmas) || 0);
@@ -173,16 +182,12 @@ const MathEngine = {
 
         let puntajeAsist = 0;
         if (hasAsist && wAsist > 0) {
-          if (estaSancionado && policy.pierdeAsistencia) {
+          if (pierdeAsistEnU) {
             puntajeAsist = 0;
-            asistenciaPerdidaU[u] = true;
           } else {
             const numA = Math.min(100, Math.max(0, Number(asist)));
             puntajeAsist = (numA / 100) * wAsist;
-            asistenciaPerdidaU[u] = false;
           }
-        } else {
-          asistenciaPerdidaU[u] = false;
         }
 
         let puntajePart = 0;
@@ -195,14 +200,8 @@ const MathEngine = {
         let totalU = Math.round((puntajeFirmas + puntajeExamen + puntajeAsist + puntajePart) * 10) / 10;
         totalU = Math.min(100, Math.max(0, totalU));
 
-        if (estaSancionado && policy.esSinDerecho) {
-          isSinDerechoU[u] = true;
-          hasAnySinDerecho = true;
-          if (policy.esReprobarCero) {
-            totalU = 0;
-          }
-        } else {
-          isSinDerechoU[u] = false;
+        if (sinDerechoEnU && policy.esReprobarCero) {
+          totalU = 0;
         }
 
         evalU[u] = totalU;
@@ -210,8 +209,6 @@ const MathEngine = {
         evaluatedUnitsCount++;
       } else {
         evalU[u] = null;
-        isSinDerechoU[u] = false;
-        asistenciaPerdidaU[u] = false;
       }
     }
 
