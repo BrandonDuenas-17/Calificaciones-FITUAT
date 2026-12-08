@@ -1229,13 +1229,16 @@ option {
 .cell-input[type="number"]::-webkit-outer-spin-button,
 .cell-input[type="number"]::-webkit-inner-spin-button,
 .firmas-num-input::-webkit-outer-spin-button,
-.firmas-num-input::-webkit-inner-spin-button {
+.firmas-num-input::-webkit-inner-spin-button,
+.mobile-grade-input[type="number"]::-webkit-outer-spin-button,
+.mobile-grade-input[type="number"]::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 
 .cell-input[type="number"],
-.firmas-num-input {
+.firmas-num-input,
+.mobile-grade-input[type="number"] {
   -moz-appearance: textfield;
 }
 

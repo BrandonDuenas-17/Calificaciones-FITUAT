@@ -7012,6 +7012,18 @@ const App = {
       }
     });
 
+    // Evitar que la rueda del ratón altere valores en campos numéricos al hacer scroll
+    document.addEventListener("wheel", (e) => {
+      const active = document.activeElement;
+      if (active && active.tagName === "INPUT" && active.type === "number") {
+        active.blur();
+      }
+      const target = e.target;
+      if (target && target.tagName === "INPUT" && target.type === "number" && target !== active) {
+        target.blur();
+      }
+    }, { capture: true, passive: true });
+
     // Cerrar dropdown del perfil al hacer clic afuera
     document.addEventListener("click", (e) => {
       const dropdown = document.getElementById("teacherDropdown");
