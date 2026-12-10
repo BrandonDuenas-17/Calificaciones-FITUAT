@@ -7,6 +7,7 @@ colors:
   primary-light: "#fff2e6"
   brand-night: "#0f2744"
   brand-navy: "#1b2a4a"
+  brand-red: "#b91c1c"
   brand-wine: "#772030"
   neutral-bg: "#ffffff"
   neutral-bg-secondary: "#fbfbfa"
@@ -105,41 +106,45 @@ Para cualquier iteración visual en Stitch o herramientas de diseño, **se debe 
 
 ```
 +-------------------------------------------------------------------------------------------------------+
-| 1. NOTION TOPBAR: Logo UAT/FI | UAT Gestión Docente | Estado Nube | Perfil Docente | Modo Oscuro      |
-| 2. NAV TABS:      [Materia • Grupo A (35 alumnos)] [Asistencias] [Directorio Maestro]                 |
+| 1. NOTION TOPBAR: Logo FI-UAT | Universidad Autónoma de Tamaulipas | Nube Conectada | Docente | Oscuro|
+| 2. NAV TABS (5):  [Materia • Grupo] [Asistencias] [Directorio (Base Maestra)] [Teams] [Fórmulas]      |
 +-------------------------------------------------------------------------------------------------------+
 | 3. HEADER CALIFICADOR:                                                                                |
-|    - Fila Sup: Título Materia [Badge Grupo]  ...   [Píldora SEMESTRE: ...] [Píldora MATERIA/GRUPO: ...] |
-|    - Fila Inf: Descripción / Unidades activas ... [Control Stepper de Unidades: 1, 2, 3]              |
+|    - Fila Sup: Título Materia [Badge Grupo Rojo] ... [SEMESTRE: 2026-3] [LISTA/GRUPO: Grupo F (26)]   |
+|    - Fila Inf: Badges (3 Unidades | Ponderación 100%) ... [UNIDADES: - 3 +] [5 Botones de Acción]    |
 |                                                                                                       |
-| 4. TOOLBAR: [ Buscar alumno... ] ... [Exportar Excel] [Ponderación] [Importar] [Modo Enfoque]          |
+| 4. TOOLBAR: [ Buscar matrícula/nombre... ] [Maximizar Calificador] ... [Fila/Alumnos Fijos • 26]      |
 +-------------------------------------------------------------------------------------------------------+
-| 5. TABLA SÁBANA CON PANELES INMOVILIZADOS (FREEZE-PANES 100vh):                                        |
-|    +----+------------+----------------------+----------+----------+----------+------------+---------+  |
-|    | #  | Matrícula  | Nombre Estudiante    | Tareas   | Examen   | Lab      | Cal. Final | Estatus |  |
-|    | (Fija izquierda)| (Fija izquierda)     |          |          |          |            |         |  |
-|    +----+------------+----------------------+----------+----------+----------+------------+---------+  |
-|    | 01 | 2183207005 | CASTILLO LUCAS Y.    |   9.5    |   8.0    |   10.0   |    9.0     | APROB.  |  |
-|    | 02 | 2183228140 | TORRES PEGO NICOLAS  |   7.0    |   6.5    |    8.0   |    7.1     | APROB.  |  |
-|    +----+------------+----------------------+----------+----------+----------+------------+---------+  |
+| 5. TABLA SÁBANA CON PANELES INMOVILIZADOS (FREEZE-PANES 100vh):                                       |
+|    +------------+-------------------+-----------+----------+----------+----------+--------+----+---+  |
+|    | Matrícula  | Nombre (Rollup)   | Cal.Final | FirmasU1 | ExamenU1 | AsistU1% | EvalU1 |Proy|Ext|  |
+|    +------------+-------------------+-----------+----------+----------+----------+--------+----+---+  |
+|    | 2183207005 | CASTILLO LUCAS Y. | 90 [APR]  | 10 (⭕)  | 80 [===] | 100%(⭕) | 90 (⭕)| 95 | 0 |  |
+|    | 2183228140 | TORRES PEGO N.    | 75 [APR]  |  8 (⭕)  | 70 [===] | ⚠️0pts4f | SD (0) | 80 | 0 |  |
+|    +------------+-------------------+-----------+----------+----------+----------+--------+----+---+  |
+|    | FOOTER:    MAX editable (sin parpadeo ni salto de scroll) / AVG en vivo                          |
 +-------------------------------------------------------------------------------------------------------+
 ```
 
-### Reglas Estructurales Obligatorias:
+### Reglas Estructurales Obligatorias (v80):
 1. **Header Institucional Superior (`.notion-header`):**
-   - Fila 1 (`.notion-topbar`): Logos institucionales + título a la izquierda; sincronización nube + perfil docente + switch de tema a la derecha.
-   - Fila 2 (`.nav-tabs`): Barra horizontal de pestañas con bordes inferiores y badges de conteo.
-2. **Zona de Título y Filtros:**
-   - Nombre de la materia con badge de grupo.
-   - Doble selector de píldoras (`.gradebook-select-pill`) para Semestre y Grupo a la derecha.
+   - Fila 1 (`.notion-topbar`): Logos FIT-UAT + título a la izquierda; pill `Nube Conectada` + menú perfil docente + switch Modo Oscuro a la derecha.
+   - Fila 2 (`.nav-tabs`): Barra horizontal con 5 pestañas de docente (`Materia • Grupo`, `Asistencias`, `Directorio de Alumnos (Base Maestra)`, `Publicar en Teams`, `Fórmulas & Ajustes`) o 2 de Coordinación (`Panel Maestro`, `Nuevo Docente`), más chip de periodo activo y `+ Nueva Lista`.
+2. **Zona de Título, Selectores y 5 Acciones:**
+   - Nombre de materia con badge de grupo rojo (`#b91c1c`). Selectores píldora a la derecha (`SEMESTRE` y `LISTA / GRUPO`).
+   - Stepper `UNIDADES: - N +` y 5 botones centrados en una fila (`+ Nueva Lista`, `Ajustes`, `Pegar Alumnos`, `Vaciar Grupo`, `Descargar Excel`).
 3. **Barra de Herramientas (`.table-toolbar`):**
-   - Buscador rápido con icono de lupa a la izquierda.
-   - Botonera de acciones a la derecha (`.btn-default`, `.btn-primary`).
-4. **Sábana de Datos (Calificador / Asistencias):**
-   - Ocupa el 100% del alto restante con scroll independiente.
-   - Fila superior (`thead`) inmovilizada al hacer scroll vertical.
-   - Columnas de Matrícula y Nombre inmovilizadas a la izquierda al hacer scroll horizontal.
-   - Celdas editables directas con teclado numérico.
+   - Buscador por matrícula o nombre + botón `Maximizar Calificador` a la izquierda; indicador `Fila y Alumnos Fijos` y conteo a la derecha.
+4. **Sábana de Datos (Calificador y Asistencias):**
+   - Freeze-panes reales (`thead` y pie fijo + columnas `Matrícula` y `Nombre` fijas a la izquierda), con actualización quirúrgica del `MAX:` sin recargar la tabla ni perder scroll.
+   - **Sin scroll numérico accidental:** girar la rueda del ratón sobre un input numérico nunca modifica la calificación; solo se edita al hacer clic/foco directo en el recuadro.
+   - **Límites de Faltas y Ponderaciones:** Ponderaciones estrictas al `100%`; `2 Retardos = 1 Falta`; badges `⚠️ 0pts (Nf)` / `⛔ SD (0)` en rojo cuando se supera el límite de faltas (por unidad o semestre), más bloqueo por unidad con candado `🔒`.
+5. **Módulo de Asistencias (3 Modos + Importar Excel):**
+   - Modo 1 **Sábana Completa** (`P`, `F`, `R`, `J` con flechas tipo Excel, columna `+nR` y `Calendario Oficial UAT 2026`).
+   - Modo 2 **Pase Diario** por sesión con pills táctiles y contador de participaciones.
+   - Modo 3 **Vaciado Rápido (Papel)** capturando días asistidos, faltas, retardos y justificados.
+6. **Adaptación Móvil (`<= 768px`):**
+   - Barra de navegación inferior fija de 4 pestañas (`Calificador`, `Asistencias`, `Directorio`, `Fórmulas`), tarjetas compactas por alumno y **Ficha Táctil Modal** al tocar cualquier nombre.
 
 ---
 
@@ -259,4 +264,4 @@ El sistema utiliza **elevación híbrida táctica**: superficies predominantemen
 - **Don't agregar tarjetas o cajas gigantescas de estadísticas (KPI cards) arriba de la tabla.** La tabla es la protagonista y debe ocupar casi todo el alto de la pantalla.
 - **Don't agregar barras de estado inferiores de "Terminal" o consolas inventadas.**
 - **Don't permitir que el documento completo (`html`/`body`) haga scroll infinito en escritorios;** el contenedor de la tabla gestiona su propio desplazamiento con freeze-panes.
-- **Don't alterar la estructura de pestañas:** Solo existen las pestañas del docente (`Materia • Grupo`, `Asistencias`, `Directorio de Alumnos`) o del administrador (`Panel Maestro`, `Nuevo Docente`).
+- **Don't alterar la estructura de pestañas:** En escritorio solo existen las 5 pestañas del docente (`Materia • Grupo`, `Asistencias`, `Directorio de Alumnos`, `Publicar en Teams`, `Fórmulas & Ajustes`) o las 2 de Coordinación (`Panel Maestro`, `Nuevo Docente`); en móvil las 4 pestañas inferiores (`Calificador`, `Asistencias`, `Directorio`, `Fórmulas`).
