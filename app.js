@@ -567,42 +567,7 @@ const App = {
 
   updateCloudStatusBadge: function () {
     const container = document.getElementById("cloudStatusContainer");
-    if (!container) return;
-
-    const cloud = (typeof SupabaseService !== "undefined") ? SupabaseService : null;
-
-    if (!cloud || !cloud.isInitialized) {
-      container.innerHTML = `
-        <div class="cloud-status-badge offline" title="Sin conexión al servidor institucional en la nube">
-          <span class="cloud-status-dot"></span>
-          <span>Sin Conexión</span>
-        </div>
-      `;
-      return;
-    }
-
-    if (cloud.status === "connected") {
-      container.innerHTML = `
-        <div class="cloud-status-badge connected" title="Conexión institucional activa. Calificaciones sincronizadas en tiempo real.">
-          <span class="cloud-status-dot"></span>
-          <span>Nube Conectada</span>
-        </div>
-      `;
-    } else if (cloud.status === "offline") {
-      container.innerHTML = `
-        <div class="cloud-status-badge offline" title="Modo local sin internet. Los cambios se guardan en tu equipo.">
-          <span class="cloud-status-dot"></span>
-          <span>Modo Local</span>
-        </div>
-      `;
-    } else {
-      container.innerHTML = `
-        <div class="cloud-status-badge connecting" title="Conectando con el servidor institucional...">
-          <span class="cloud-status-dot"></span>
-          <span>Sincronizando...</span>
-        </div>
-      `;
-    }
+    if (container) container.innerHTML = "";
   },
 
   setCloudSaveStatus: function (status, detail) {
@@ -903,9 +868,11 @@ const App = {
   updateThemeButton: function () {
     const btn = document.getElementById("themeToggleBtn");
     if (btn) {
+      const label = this.theme === "light" ? "Modo Oscuro" : "Modo Claro";
+      btn.setAttribute("aria-label", `Cambiar a ${label}`);
       btn.innerHTML = this.theme === "light"
-        ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg> Modo Oscuro`
-        : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg> Modo Claro`;
+        ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><span class="theme-btn-text">${label}</span>`
+        : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><span class="theme-btn-text">${label}</span>`;
     }
   },
 
@@ -1114,6 +1081,9 @@ const App = {
 
   // RENDERIZADO PRINCIPAL
   render: function () {
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.toggle("is-login-screen", !this.currentUser);
+    }
     this.renderTeacherProfile();
     this.renderSupervisionBanner();
     this.updateCloudStatusBadge();
@@ -1126,6 +1096,8 @@ const App = {
       if (nav) nav.style.display = "none";
       const banner = document.getElementById("supervisionBannerContainer");
       if (banner) banner.innerHTML = "";
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
       this.renderLoginScreen(container);
       return;
     }
@@ -1199,12 +1171,7 @@ const App = {
     if (!container) return;
 
     if (!this.currentUser) {
-      container.innerHTML = `
-        <button class="header-btn-ghost" onclick="App.render()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-          Iniciar Sesión
-        </button>
-      `;
+      container.innerHTML = "";
       return;
     }
 
@@ -1345,11 +1312,7 @@ const App = {
         Fórmulas & Ajustes
       </button>
 
-      <div class="nav-period-tag" style="margin-left: auto;">
-        <span>PERIODO: ${this.escapeHtml(this.getSelectedSemester())}</span>
-      </div>
-
-      <button class="nav-tab-btn" style="color: var(--uat-crimson, #960200); font-weight: 700; margin-left: 8px;" onclick="App.openNewCourseModal()">
+      <button class="nav-tab-btn" style="color: var(--uat-crimson, #960200); font-weight: 700; margin-left: auto;" onclick="App.openNewCourseModal()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nueva Lista
       </button>
@@ -1892,7 +1855,7 @@ const App = {
         <div class="gradebook-header-bottom">
           <div class="gradebook-desc-col">
             <p class="page-desc">
-              Control de evaluaciones • Periodo <b>${this.escapeHtml(course.periodo)}</b> • <span class="page-desc-units-tag">${numUnits} Unidades</span>
+              Control de evaluaciones • <span class="page-desc-units-tag">${numUnits} Unidades</span>
               <span class="page-desc-units-tag" style="background: rgba(16, 185, 129, 0.1); color: #065f46; border-color: rgba(16, 185, 129, 0.25);">✓ Ponderación: ${(Number(weights.firmas) || 0) + (Number(weights.examen) || 0) + (Number(weights.asistencia) || 0) + (Number(weights.participacion) || 0)}%</span>
               ${showAsist ? ' • <span style="color: var(--uat-orange); font-weight: 600;">Asistencia (' + weights.asistencia + '%)</span>' : ''}
               ${showPart ? ' • <span style="color: var(--uat-orange); font-weight: 600;">Participación (' + weights.participacion + '%)</span>' : ''}
@@ -4025,7 +3988,7 @@ const App = {
         <div class="gradebook-header-bottom">
           <div class="gradebook-desc-col">
             <p class="page-desc">
-              Control de Asistencias & Participación • Periodo <b>${this.escapeHtml(course.periodo)}</b>
+              Control de Asistencias & Participación
               ${wAsist > 0 ? ` • <span style="color: #a84b15; font-weight: 700;">Ponderación: ${wAsist}%</span>` : ''}
               ${wPart > 0 ? ` • <span style="color: #a84b15; font-weight: 700;">Participación: ${wPart}%</span>` : ''}
               ${limiteFaltasActivo ? ` • <span style="color: var(--color-red); font-weight: 700;">Límite ${asistCfg.ambitoLimite === 'semestre' ? 'Semestral' : 'por Unidad'}: Máx ${maxFaltas} faltas ${consecuenciaActiva ? `(${this.getModoExcederLabel(asistCfg.modoExceder)})` : '(Solo Informativo)'}</span>` : ''}
@@ -4075,7 +4038,7 @@ const App = {
                 <span class="uat-cal-icon">🏛️</span>
                 <div class="uat-cal-text">
                   <div class="uat-cal-title">
-                    <b>Calendario Oficial UAT 2026</b> • Periodo <b>${this.escapeHtml(course.periodo)}</b>
+                    <b>Calendario Oficial UAT 2026</b>
                     <span class="uat-cal-badge-pill">${totalSessionsInCourse || 71} días de clase hábiles</span>
                   </div>
                   <div class="uat-cal-sub">

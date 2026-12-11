@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2744">
   <title>Sistema de Calificaciones • Facultad de Ingeniería Tampico (FIUAT - UAT)</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://xjlqzwigqmevbffaavjl.supabase.co wss://xjlqzwigqmevbffaavjl.supabase.co data: blob:; img-src 'self' data: https:; font-src 'self' data: https:;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
@@ -18,7 +19,7 @@
   <!-- Invalidador proactivo de caché: fuerza refresco inmediato si el cliente tiene código desfasado -->
   <script>
     (function() {
-      const CURRENT_APP_VERSION = "2026.12.08.v80";
+      const CURRENT_APP_VERSION = "2026.12.11.v81";
       const storedVersion = localStorage.getItem("fiuat_client_version");
       if (storedVersion !== CURRENT_APP_VERSION) {
         localStorage.setItem("fiuat_client_version", CURRENT_APP_VERSION);
@@ -31,7 +32,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=80">
+  <link rel="stylesheet" href="styles.css?v=81">
   <!-- SheetJS para generación de archivos Excel (.xlsx) nativos -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 </head>
@@ -52,7 +53,6 @@
       </div>
 
       <div class="header-actions">
-        <div id="cloudStatusContainer"></div>
         <div id="teacherProfileContainer"></div>
         <button id="themeToggleBtn" class="header-btn-ghost" onclick="App.toggleTheme()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -785,11 +785,11 @@
 
   <!-- Supabase JS Client v2 (Nativo para navegador) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script src="math_engine.js?v=80"></script>
-  <script src="supabase_service.js?v=80"></script>
-  <script src="exporter.js?v=80"></script>
-  <script src="app.js?v=80"></script>
-  <script src="attendance_importer.js?v=80"></script>
-  <script src="admin_panel.js?v=80"></script>
+  <script src="math_engine.js?v=81"></script>
+  <script src="supabase_service.js?v=81"></script>
+  <script src="exporter.js?v=81"></script>
+  <script src="app.js?v=81"></script>
+  <script src="attendance_importer.js?v=81"></script>
+  <script src="admin_panel.js?v=81"></script>
 </body>
 </html>
