@@ -1667,7 +1667,7 @@ option {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 1200;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
@@ -1936,12 +1936,12 @@ textarea.form-control {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 280px;
+  width: 304px;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-  z-index: 1000;
+  z-index: 1200;
   overflow: hidden;
   display: none;
   animation: slideDown 0.15s ease-out;
@@ -1999,7 +1999,8 @@ textarea.form-control {
   font-size: 11.5px;
   color: var(--text-secondary);
   margin-top: 2px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .teacher-badge-depto {
@@ -3008,7 +3009,8 @@ textarea.form-control {
 .admin-teacher-email {
   font-size: 12px;
   color: var(--text-secondary);
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .admin-teacher-depto {
@@ -6606,5 +6608,107 @@ body.is-login-screen .main-content {
 
   body.is-login-screen #teacherProfileContainer {
     display: none !important;
+  }
+}
+
+/* ==========================================================================
+   MÓVIL v82: MODAL DE CUENTA, BARRA ÚNICA INFERIOR Y SCROLL FLUIDO
+   ========================================================================== */
+.teacher-account-modal-content {
+  max-width: 360px;
+  width: calc(100% - 32px);
+  border-radius: 14px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.teacher-account-modal-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.teacher-account-close-btn {
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  font-size: 16px;
+}
+
+.teacher-account-modal-body .teacher-dropdown-header {
+  padding: 16px;
+}
+
+.teacher-account-modal-body .teacher-name-full {
+  font-size: 14.5px;
+}
+
+.teacher-account-modal-body .teacher-email-full {
+  font-size: 12.5px;
+}
+
+.teacher-account-modal-body .dropdown-item {
+  min-height: 46px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  body:not(.is-admin-home) .nav-tabs {
+    display: none !important;
+  }
+
+  body.is-admin-home #mobileBottomNav {
+    display: none !important;
+  }
+
+  .mobile-nav-item {
+    padding: 4px 2px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+
+  .mobile-nav-item svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  .main-content,
+  .main-content.has-table-view {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: contain !important;
+    padding: 8px 8px calc(76px + env(safe-area-inset-bottom, 0px)) 8px !important;
+  }
+
+  body.is-admin-home .main-content {
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 12px)) !important;
+  }
+
+  .notion-table-wrapper,
+  .attendance-sabana-wrapper {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 280px !important;
+    max-height: 70dvh !important;
+    overflow: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: auto !important;
+  }
+
+  .attendance-main-area {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .attendance-main-area > .notion-table-wrapper {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 280px !important;
+    max-height: 70dvh !important;
   }
 }

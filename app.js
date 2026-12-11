@@ -1093,6 +1093,9 @@ const App = {
 
     // Si no hay ningún profesor con sesión iniciada, mostrar pantalla de Login
     if (!this.currentUser) {
+      if (typeof document !== "undefined" && document.body) {
+        document.body.classList.remove("is-admin-home");
+      }
       if (nav) nav.style.display = "none";
       const banner = document.getElementById("supervisionBannerContainer");
       if (banner) banner.innerHTML = "";
@@ -1106,27 +1109,34 @@ const App = {
     if (this.isAdmin() && !this.isSupervising && this.activeTab !== "admin_dashboard") {
       this.activeTab = "admin_dashboard";
     }
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.toggle("is-admin-home", this.isAdmin() && !this.isSupervising);
+    }
 
-    // Si hay sesión iniciada, mostrar interfaz completa
-    if (nav) nav.style.display = "flex";
+    // Si hay sesión iniciada, mostrar interfaz completa (el CSS decide barra superior en desktop o inferior en móvil)
+    if (nav) nav.style.display = "";
     this.renderNavTabs();
+
+    // Preservar posición de scroll (tanto contenedor principal en móvil como tabla interna) si seguimos en la misma pestaña y materia
+    const sameView = (this._lastRenderedTab === this.activeTab && this._lastRenderedCourseId === this.activeCourseId);
+    const savedMainScrollTop = sameView ? (container.scrollTop || 0) : 0;
 
     if (this.activeTab === "gradebook" || this.activeTab === "directory" || this.activeTab === "attendance") {
       container.classList.add("has-table-view");
       document.body.style.overflow = "hidden";
       document.documentElement.style.overflow = "hidden";
-      window.scrollTo(0, 0);
-      document.body.scrollTop = 0;
-      document.documentElement.scrollTop = 0;
-      container.scrollTop = 0;
+      if (!sameView) {
+        window.scrollTo(0, 0);
+        document.body.scrollTop = 0;
+        document.documentElement.scrollTop = 0;
+        container.scrollTop = 0;
+      }
     } else {
       container.classList.remove("has-table-view");
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
     }
 
-    // Preservar posición de scroll de la tabla si seguimos en la misma pestaña y materia
-    const sameView = (this._lastRenderedTab === this.activeTab && this._lastRenderedCourseId === this.activeCourseId);
     let savedScrollTop = 0;
     let savedScrollLeft = 0;
     if (sameView && typeof container.querySelector === "function") {
@@ -1153,8 +1163,11 @@ const App = {
       this.renderConfig(container);
     }
 
-    if (sameView && (savedScrollTop > 0 || savedScrollLeft > 0) && typeof container.querySelector === "function") {
+    if (sameView && (savedScrollTop > 0 || savedScrollLeft > 0 || savedMainScrollTop > 0) && typeof container.querySelector === "function") {
       const restoreScroll = () => {
+        if (savedMainScrollTop > 0) {
+          container.scrollTop = savedMainScrollTop;
+        }
         const nextWrapper = container.querySelector(".notion-table-wrapper, .attendance-sabana-wrapper");
         if (nextWrapper) {
           nextWrapper.scrollTop = savedScrollTop;
@@ -1168,10 +1181,13 @@ const App = {
 
   renderTeacherProfile: function () {
     const container = document.getElementById("teacherProfileContainer");
+    const modalBody = document.getElementById("teacherAccountModalBody");
     if (!container) return;
 
     if (!this.currentUser) {
       container.innerHTML = "";
+      if (modalBody) modalBody.innerHTML = "";
+      this.closeTeacherAccountModal();
       return;
     }
 
@@ -1187,6 +1203,39 @@ const App = {
     const escDepto = this.escapeHtml(t.departamento || "FIUAT");
     const escCorreo = this.escapeHtml(t.correo || t.usuario || "");
 
+    const accountMenuHtml = `
+      <div class="teacher-dropdown-header">
+        <div class="teacher-avatar-large">${avatarImg}</div>
+        <div style="min-width: 0; flex: 1;">
+          <div class="teacher-name-full">${escNombre} ${isAdmin ? '<span class="badge-role-admin">ADMIN</span>' : ''}</div>
+          <div class="teacher-email-full">${escCorreo}</div>
+          <span class="teacher-badge-depto">${escDepto}</span>
+        </div>
+      </div>
+      <div style="padding: 10px 16px; font-size: 12px; color: var(--text-secondary); background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);">
+        ${isAdmin ? `<b>Acceso Maestro</b>: Supervisión general de toda la facultad` : `<b>${coursesCount}</b> Materias / Grupos asignados • <b>${studentsCount}</b> Alumnos en su Directorio`}
+      </div>
+      ${isAdmin ? `
+        <button class="dropdown-item" onclick="App.closeTeacherAccountModal(); App.exitSupervision()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Panel de Control Maestro
+        </button>
+        <button class="dropdown-item" onclick="App.closeTeacherAccountModal(); App.openSwitchTeacherModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+          Supervisar / Cambiar de Profesor
+        </button>
+      ` : ''}
+      <button class="dropdown-item" onclick="App.closeTeacherAccountModal(); App.openChangePasswordModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Cambiar mi Contraseña
+      </button>
+      <div class="dropdown-divider"></div>
+      <button class="dropdown-item dropdown-item-danger" onclick="App.closeTeacherAccountModal(); App.logout()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Cerrar Sesión
+      </button>
+    `;
+
     container.innerHTML = `
       <div class="teacher-profile-wrap">
         <button type="button" class="teacher-profile-btn" onclick="App.toggleTeacherDropdown(event)" title="Cuenta activa">
@@ -1198,47 +1247,35 @@ const App = {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="teacher-dropdown" id="teacherDropdown">
-          <div class="teacher-dropdown-header">
-            <div class="teacher-avatar-large">${avatarImg}</div>
-            <div>
-              <div class="teacher-name-full">${escNombre} ${isAdmin ? '<span class="badge-role-admin">ADMIN</span>' : ''}</div>
-              <div class="teacher-email-full">${escCorreo}</div>
-              <span class="teacher-badge-depto">${escDepto}</span>
-            </div>
-          </div>
-          <div style="padding: 10px 16px; font-size: 12px; color: var(--text-secondary); background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);">
-            ${isAdmin ? `<b>Acceso Maestro</b>: Supervisión general de toda la facultad` : `<b>${coursesCount}</b> Materias / Grupos asignados • <b>${studentsCount}</b> Alumnos en su Directorio`}
-          </div>
-          ${isAdmin ? `
-            <button class="dropdown-item" onclick="App.exitSupervision()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              Panel de Control Maestro
-            </button>
-            <button class="dropdown-item" onclick="App.openSwitchTeacherModal()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-              Supervisar / Cambiar de Profesor
-            </button>
-          ` : ''}
-          <button class="dropdown-item" onclick="App.openChangePasswordModal()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Cambiar mi Contraseña
-          </button>
-          <div class="dropdown-divider"></div>
-          <button class="dropdown-item dropdown-item-danger" onclick="App.logout()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            Cerrar Sesión
-          </button>
+          ${accountMenuHtml}
         </div>
       </div>
     `;
+    if (modalBody) {
+      modalBody.innerHTML = accountMenuHtml;
+    }
   },
 
   toggleTeacherDropdown: function (event) {
     if (event) event.stopPropagation();
     const dropdown = document.getElementById("teacherDropdown");
+    const modal = document.getElementById("teacherAccountModal");
+    if (typeof window !== "undefined" && window.innerWidth <= 768 && modal) {
+      if (dropdown) dropdown.classList.remove("open");
+      modal.classList.toggle("open");
+      return;
+    }
+    if (modal) modal.classList.remove("open");
     if (dropdown) {
       dropdown.classList.toggle("open");
     }
+  },
+
+  closeTeacherAccountModal: function () {
+    const modal = document.getElementById("teacherAccountModal");
+    if (modal) modal.classList.remove("open");
+    const dropdown = document.getElementById("teacherDropdown");
+    if (dropdown) dropdown.classList.remove("open");
   },
 
   renderNavTabs: function () {
@@ -1323,6 +1360,7 @@ const App = {
       gradebook: document.getElementById("mobTabGradebook"),
       attendance: document.getElementById("mobTabAttendance"),
       directory: document.getElementById("mobTabDirectory"),
+      teams: document.getElementById("mobTabTeams"),
       config: document.getElementById("mobTabConfig")
     };
     Object.keys(mobTabMap).forEach(key => {
@@ -6769,8 +6807,7 @@ const App = {
     if (leavingTeacherId && !stillDirty) {
       try { sessionStorage.removeItem("fiuat_active_grades_buffer_" + leavingTeacherId); } catch (e) { }
     }
-    const dropdown = document.getElementById("teacherDropdown");
-    if (dropdown) dropdown.classList.remove("open");
+    this.closeTeacherAccountModal();
     const banner = document.getElementById("supervisionBannerContainer");
     if (banner) banner.innerHTML = "";
     this.render();
@@ -6865,11 +6902,14 @@ const App = {
   },
 
   fitGradebookTableHeight: function () {
-    window.scrollTo(0, 0);
-    document.body.scrollTop = 0;
-    document.documentElement.scrollTop = 0;
-    const container = document.getElementById("tabContentContainer");
-    if (container) container.scrollTop = 0;
+    const isMobileViewport = typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 768;
+    if (!isMobileViewport) {
+      window.scrollTo(0, 0);
+      document.body.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      const container = document.getElementById("tabContentContainer");
+      if (container) container.scrollTop = 0;
+    }
     const wrappers = document.querySelectorAll(".notion-table-wrapper, .attendance-sabana-wrapper");
     wrappers.forEach(wrapper => {
       wrapper.style.height = "";
@@ -6972,6 +7012,7 @@ const App = {
         this.closeOfficialCalendarModal();
         this.closeEditAttendanceModal();
         this.closeExcelAttendanceImportModal();
+        this.closeTeacherAccountModal();
       }
     });
 
