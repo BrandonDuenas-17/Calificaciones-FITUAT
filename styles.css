@@ -1669,12 +1669,14 @@ option {
   justify-content: center;
   z-index: 1200;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, visibility 0.2s;
 }
 
 .modal-backdrop.open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -5748,8 +5750,6 @@ textarea.form-control {
   height: 7px !important;
   border-radius: 50% !important;
   background: #34d399 !important;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7) !important;
-  animation: pulse-dot 1.8s infinite ease-in-out !important;
 }
 
 .teacher-profile-btn {
@@ -5893,7 +5893,6 @@ textarea.form-control {
   height: 6px;
   border-radius: 50%;
   background: #ffffff;
-  animation: pulse-dot 1.8s infinite ease-in-out;
 }
 
 .gradebook-select-pill {
@@ -6119,7 +6118,7 @@ textarea.form-control {
 .status-badge {
   border-radius: 8px !important;
   font-weight: 700 !important;
-  font-size: 10.5px !important;
+  font-size: 11px !important;
   padding: 2px 8px !important;
   letter-spacing: 0.03em !important;
 }
@@ -6454,6 +6453,11 @@ body {
   background: var(--bg-secondary) !important;
 }
 
+.notion-table-wrapper::-webkit-scrollbar-corner,
+.attendance-sabana-wrapper::-webkit-scrollbar-corner {
+  background: var(--bg-secondary) !important;
+}
+
 @media (max-height: 720px) {
   .main-content.has-table-view {
     overflow-y: auto !important;
@@ -6588,16 +6592,28 @@ body.is-login-screen .main-content {
 @media (max-width: 768px) {
   body.is-login-screen .notion-topbar {
     flex-direction: row !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 10px !important;
-    padding: 10px 14px !important;
+    padding: 8px 14px !important;
   }
 
   body.is-login-screen .workspace-badge {
     width: auto !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
+  }
+
+  body.is-login-screen .workspace-sub {
+    display: none !important;
+  }
+
+  body.is-login-screen .workspace-title {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
 
   body.is-login-screen .header-actions {
@@ -6612,7 +6628,7 @@ body.is-login-screen .main-content {
 }
 
 /* ==========================================================================
-   MÓVIL v82: MODAL DE CUENTA, BARRA ÚNICA INFERIOR Y SCROLL FLUIDO
+   MÓVIL v82–v83: MODAL DE CUENTA, BARRA ÚNICA INFERIOR, SCROLL Y TABLAS
    ========================================================================== */
 .teacher-account-modal-content {
   max-width: 360px;
@@ -6620,6 +6636,7 @@ body.is-login-screen .main-content {
   border-radius: 14px;
   padding: 0;
   overflow: hidden;
+  margin-bottom: max(12px, env(safe-area-inset-bottom, 12px));
 }
 
 .teacher-account-modal-header {
@@ -6631,8 +6648,8 @@ body.is-login-screen .main-content {
 }
 
 .teacher-account-close-btn {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   font-size: 16px;
 }
@@ -6710,5 +6727,283 @@ body.is-login-screen .main-content {
     height: auto !important;
     min-height: 280px !important;
     max-height: 70dvh !important;
+  }
+
+  /* P0 #1a — Calificador en móvil: fijar únicamente Alumno (148px) para liberar >= 215px de captura */
+  .notion-table-gradebook th:first-child,
+  .notion-table-gradebook td:first-child,
+  .notion-table-gradebook .col-sticky-1 {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+    width: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    box-shadow: none !important;
+  }
+
+  .notion-table-gradebook thead th:first-child,
+  .notion-table-gradebook thead th.col-sticky-1 {
+    position: sticky !important;
+    top: 0 !important;
+    left: auto !important;
+    z-index: 35 !important;
+  }
+
+  .notion-table-gradebook .col-sticky-2 {
+    position: sticky !important;
+    left: 0 !important;
+    width: 148px !important;
+    min-width: 148px !important;
+    max-width: 148px !important;
+    z-index: 25 !important;
+  }
+
+  .notion-table-gradebook thead th.col-sticky-2 {
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 148px !important;
+    min-width: 148px !important;
+    max-width: 148px !important;
+    z-index: 65 !important;
+  }
+
+  .notion-table-gradebook .col-sticky-2 .rollup-cell {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 3px !important;
+  }
+
+  .notion-table-gradebook .col-sticky-2 .rollup-name {
+    white-space: normal !important;
+    line-height: 1.25 !important;
+    font-size: 12px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+  }
+
+  /* P0 #1b — Asistencias Sábana en móvil: fijar únicamente Alumno (142px) para ver fechas */
+  .attendance-sabana-table th:first-child,
+  .attendance-sabana-table td:first-child,
+  .attendance-sabana-table .col-sabana-col-1,
+  .attendance-sabana-table .col-sabana-col-2 {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+  }
+
+  .attendance-sabana-table thead th.col-sabana-col-1,
+  .attendance-sabana-table thead th.col-sabana-col-2 {
+    position: sticky !important;
+    top: 0 !important;
+    left: auto !important;
+    z-index: 35 !important;
+  }
+
+  .attendance-sabana-table tfoot td.col-sabana-col-1,
+  .attendance-sabana-table tfoot td.col-sabana-col-2 {
+    position: sticky !important;
+    bottom: 0 !important;
+    left: auto !important;
+    z-index: 30 !important;
+  }
+
+  .attendance-sabana-table .col-sabana-col-3 {
+    position: sticky !important;
+    left: 0 !important;
+    width: 142px !important;
+    min-width: 142px !important;
+    max-width: 142px !important;
+    z-index: 25 !important;
+  }
+
+  .attendance-sabana-table thead th.col-sabana-col-3 {
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 142px !important;
+    min-width: 142px !important;
+    max-width: 142px !important;
+    z-index: 65 !important;
+  }
+
+  .attendance-sabana-table tfoot td.col-sabana-col-3 {
+    position: sticky !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 142px !important;
+    min-width: 142px !important;
+    max-width: 142px !important;
+    z-index: 45 !important;
+  }
+
+  .attendance-sabana-table thead th {
+    padding: 4px 3px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* P0 #2 — Evitar colapso a 0px de Nombre del Alumno en Pase Diario, Vaciado Rápido y Directorio */
+  .attendance-main-area .notion-table,
+  .notion-table-directory {
+    table-layout: auto !important;
+    min-width: 640px !important;
+    width: 100% !important;
+  }
+
+  .attendance-main-area .notion-table th:first-child,
+  .attendance-main-area .notion-table td:first-child,
+  .notion-table-directory th:first-child,
+  .notion-table-directory td:first-child {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+  }
+
+  .attendance-main-area .notion-table thead th:first-child,
+  .notion-table-directory thead th:first-child {
+    position: sticky !important;
+    top: 0 !important;
+    left: auto !important;
+    z-index: 35 !important;
+  }
+
+  .attendance-main-area .notion-table th:nth-child(3),
+  .attendance-main-area .col-nombre {
+    min-width: 175px !important;
+    width: 175px !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+  }
+
+  .notion-table-directory .col-dir-matricula,
+  .notion-table-directory td.col-matricula {
+    width: 120px !important;
+    min-width: 120px !important;
+    max-width: 120px !important;
+  }
+
+  .notion-table-directory .col-dir-nombre,
+  .notion-table-directory tbody tr td:nth-child(2) {
+    width: 210px !important;
+    min-width: 210px !important;
+  }
+
+  .notion-table-directory .col-dir-carrera,
+  .notion-table-directory tbody tr td:nth-child(3) {
+    width: 170px !important;
+    min-width: 170px !important;
+  }
+
+  .notion-table-directory th:last-child,
+  .notion-table-directory tbody tr td:last-child {
+    width: 48px !important;
+    min-width: 48px !important;
+  }
+
+  /* P0 #3 — Selector de modos y leyenda de Asistencias sin recorte lateral */
+  .attendance-controls-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .attendance-mode-selector {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  .attendance-mode-tab-btn {
+    min-height: 40px !important;
+    padding: 6px 4px !important;
+    font-size: 11.5px !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .attendance-legend-quick {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    border-radius: 10px !important;
+    gap: 6px 10px !important;
+    padding: 8px 10px !important;
+  }
+
+  /* P1 #5 — Compactar cabecera de Asistencias en móvil */
+  .uat-calendar-strip {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
+  .uat-cal-sub,
+  .uat-cal-milestone {
+    display: none !important;
+  }
+
+  .uat-cal-strip-milestones {
+    width: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* P1 #4 & P2 #10 — Inputs >= 16px (sin zoom iOS) y objetivos táctiles cómodos */
+  .cell-input,
+  .firmas-num-input,
+  .att-grid-input,
+  .search-input,
+  .form-control,
+  .course-selector-select,
+  .main-content input[type="number"],
+  .main-content input[type="text"],
+  .main-content input[type="date"],
+  .main-content select {
+    font-size: 16px !important;
+  }
+
+  .cell-input,
+  .firmas-num-input {
+    min-height: 40px !important;
+  }
+
+  .att-grid-input {
+    min-width: 40px !important;
+    min-height: 36px !important;
+    padding: 4px 2px !important;
+  }
+
+  .attendance-pills-group {
+    gap: 6px !important;
+    padding: 4px !important;
+  }
+
+  .btn-att-pill {
+    width: 38px !important;
+    height: 38px !important;
+    font-size: 13px !important;
+  }
+
+  .btn-delete-row {
+    min-width: 38px !important;
+    min-height: 38px !important;
   }
 }

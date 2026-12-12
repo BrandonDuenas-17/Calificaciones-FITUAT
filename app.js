@@ -4199,12 +4199,12 @@ const App = {
       </div>
 
       <div class="notion-table-wrapper">
-        <table class="notion-table" style="table-layout: fixed;">
+        <table class="notion-table notion-table-directory" style="table-layout: fixed;">
           <thead>
             <tr>
-              <th style="width: 180px;"><div class="th-content"><span class="th-icon">Aa</span> Matrícula (Clave Relacional)</div></th>
-              <th><div class="th-content"><span class="th-icon">Aa</span> Nombre Completo del Alumno</div></th>
-              <th style="width: 220px;"><div class="th-content"><span class="th-icon">#</span> Carrera / Programa</div></th>
+              <th class="col-dir-matricula" style="width: 180px;"><div class="th-content"><span class="th-icon">Aa</span> Matrícula (Clave Relacional)</div></th>
+              <th class="col-dir-nombre"><div class="th-content"><span class="th-icon">Aa</span> Nombre Completo del Alumno</div></th>
+              <th class="col-dir-carrera" style="width: 220px;"><div class="th-content"><span class="th-icon">#</span> Carrera / Programa</div></th>
               <th style="width: 45px;"></th>
             </tr>
           </thead>
@@ -6658,9 +6658,9 @@ const App = {
 
               <!-- Acceso Directo para Coordinación / Cuenta Maestra -->
               <div style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-color); text-align: center;">
-                <button type="button" class="btn btn-default btn-sm" onclick="App.loginAsAdminDirectly()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; color: var(--uat-orange); border-color: rgba(224, 90, 43, 0.4); background: rgba(224, 90, 43, 0.05); padding: 9px 12px; border-radius: 6px;">
+                <button type="button" class="btn btn-default btn-sm" onclick="App.loginAsAdminDirectly()" style="width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; color: var(--uat-orange); border-color: rgba(224, 90, 43, 0.4); background: rgba(224, 90, 43, 0.05); padding: 9px 12px; border-radius: 6px;">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-                  <span>🔑 Seleccionar Cuenta Maestra (Coordinación)</span>
+                  <span>Seleccionar Cuenta Maestra (Coordinación)</span>
                 </button>
               </div>
               <p style="margin: 12px 0 0; font-size: 11.5px; color: var(--text-tertiary); text-align: center; line-height: 1.4;">
@@ -6895,6 +6895,8 @@ const App = {
     const textEl = document.getElementById("btnFocusText");
     if (iconEl) iconEl.textContent = this.isGradebookFocused ? "⤡" : "⤢";
     if (textEl) textEl.textContent = this.isGradebookFocused ? "Restaurar Vista" : "Maximizar Calificador";
+    const container = document.getElementById("tabContentContainer");
+    if (container) container.scrollTop = 0;
     setTimeout(() => {
       this.fitGradebookTableHeight();
     }, 0);

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="theme-color" content="#0f2744">
+  <link rel="icon" type="image/png" href="Logos/FI-SOLO-COLOR.png">
   <title>Sistema de Calificaciones • Facultad de Ingeniería Tampico (FIUAT - UAT)</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://xjlqzwigqmevbffaavjl.supabase.co wss://xjlqzwigqmevbffaavjl.supabase.co data: blob:; img-src 'self' data: https:; font-src 'self' data: https:;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
@@ -19,7 +20,7 @@
   <!-- Invalidador proactivo de caché: fuerza refresco inmediato si el cliente tiene código desfasado -->
   <script>
     (function() {
-      const CURRENT_APP_VERSION = "2026.12.11.v82";
+      const CURRENT_APP_VERSION = "2026.12.12.v83";
       const storedVersion = localStorage.getItem("fiuat_client_version");
       if (storedVersion !== CURRENT_APP_VERSION) {
         localStorage.setItem("fiuat_client_version", CURRENT_APP_VERSION);
@@ -32,7 +33,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=83">
   <!-- SheetJS para generación de archivos Excel (.xlsx) nativos -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 </head>
@@ -800,11 +801,11 @@
 
   <!-- Supabase JS Client v2 (Nativo para navegador) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script src="math_engine.js?v=82"></script>
-  <script src="supabase_service.js?v=82"></script>
-  <script src="exporter.js?v=82"></script>
-  <script src="app.js?v=82"></script>
-  <script src="attendance_importer.js?v=82"></script>
-  <script src="admin_panel.js?v=82"></script>
+  <script src="math_engine.js?v=83"></script>
+  <script src="supabase_service.js?v=83"></script>
+  <script src="exporter.js?v=83"></script>
+  <script src="app.js?v=83"></script>
+  <script src="attendance_importer.js?v=83"></script>
+  <script src="admin_panel.js?v=83"></script>
 </body>
 </html>
