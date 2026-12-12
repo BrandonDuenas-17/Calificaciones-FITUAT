@@ -6132,19 +6132,19 @@ const App = {
       const uKey = `u${u}`;
       const uDate = this._tempManageUnitDates[uKey] || { inicio: "", fin: "" };
       html += `
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg-card); padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); flex-wrap: wrap;">
+        <div class="unit-date-row" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg-card); padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 12px; font-weight: 700; color: var(--uat-orange); min-width: 65px;">Unidad ${u}:</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end;">
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <span style="font-size: 11px; color: var(--text-tertiary);">Del:</span>
-              <input type="date" value="${uDate.inicio || ''}" class="form-control" style="font-size: 11.5px; padding: 3px 6px; width: 130px; height: 30px;"
+          <div class="unit-date-inputs" style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; justify-content: flex-end; flex-wrap: wrap; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
+              <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Del:</span>
+              <input type="date" value="${uDate.inicio || ''}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'inicio', this.value)" />
             </div>
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <span style="font-size: 11px; color: var(--text-tertiary);">Al:</span>
-              <input type="date" value="${uDate.fin || ''}" class="form-control" style="font-size: 11.5px; padding: 3px 6px; width: 130px; height: 30px;"
+            <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
+              <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Al:</span>
+              <input type="date" value="${uDate.fin || ''}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'fin', this.value)" />
             </div>
           </div>

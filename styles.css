@@ -1686,6 +1686,10 @@ option {
   box-shadow: var(--shadow-lg);
   width: 90%;
   max-width: 580px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border-color);
   overflow: hidden;
   transform: translateY(8px);
@@ -1703,6 +1707,7 @@ option {
   align-items: center;
   justify-content: space-between;
   background: var(--bg-secondary);
+  flex-shrink: 0;
 }
 
 .modal-header h3 {
@@ -1717,8 +1722,11 @@ option {
 
 .modal-body {
   padding: 22px;
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: 70vh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-footer {
@@ -1728,6 +1736,7 @@ option {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .form-group {
@@ -4494,6 +4503,19 @@ textarea.form-control {
   background-color: #252528 !important;
 }
 
+/* Mantener toda la fila tfoot unida en bottom: 0 en escritorio */
+.attendance-sabana-table tfoot td {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 30 !important;
+  background-color: var(--bg-secondary) !important;
+  border-top: 2px solid var(--border-color) !important;
+}
+
+[data-theme="dark"] .attendance-sabana-table tfoot td {
+  background-color: #252528 !important;
+}
+
 /* Empty State de Asistencias */
 .attendance-empty-card {
   text-align: center;
@@ -6458,13 +6480,27 @@ body {
   background: var(--bg-secondary) !important;
 }
 
-@media (max-height: 720px) {
+@media (max-height: 860px) {
   .main-content.has-table-view {
     overflow-y: auto !important;
+    overflow-x: hidden !important;
   }
   .notion-table-wrapper,
   .attendance-sabana-wrapper {
-    min-height: 320px !important;
+    flex: 0 0 auto !important;
+    min-height: 360px !important;
+    max-height: 72dvh !important;
+  }
+  .attendance-main-area {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .attendance-main-area > .notion-table-wrapper {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 360px !important;
+    max-height: 72dvh !important;
   }
 }
 
@@ -6628,8 +6664,73 @@ body.is-login-screen .main-content {
 }
 
 /* ==========================================================================
-   MÓVIL v82–v83: MODAL DE CUENTA, BARRA ÚNICA INFERIOR, SCROLL Y TABLAS
+   LAPTOP / TABLET / LANDSCAPE / MÓVIL v82–v84
    ========================================================================== */
+@media (max-width: 1460px) and (min-width: 769px) {
+  .nav-tabs {
+    padding: 0 12px !important;
+    gap: 2px !important;
+    scrollbar-width: none !important;
+  }
+  .nav-tabs::-webkit-scrollbar {
+    display: none !important;
+  }
+  .nav-tab-btn {
+    padding: 0 10px !important;
+    gap: 5px !important;
+    font-size: 12.5px !important;
+  }
+  .nav-tab-badge {
+    padding: 2px 6px !important;
+    font-size: 11px !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .gradebook-header-top {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+  .gradebook-title-col {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .gradebook-header-bottom {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .gradebook-actions-col {
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    max-width: 100% !important;
+  }
+  .attendance-main-area .notion-table,
+  .notion-table-directory {
+    table-layout: auto !important;
+    min-width: 720px !important;
+    width: 100% !important;
+  }
+  .attendance-main-area .notion-table th:nth-child(3),
+  .attendance-main-area .col-nombre {
+    min-width: 190px !important;
+    width: 190px !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+  }
+}
+
+@media (max-height: 500px) {
+  .desktop-footer-status {
+    display: none !important;
+  }
+  .notion-table-wrapper,
+  .attendance-sabana-wrapper,
+  .attendance-main-area > .notion-table-wrapper {
+    min-height: 220px !important;
+    max-height: 75dvh !important;
+  }
+}
+
 .teacher-account-modal-content {
   max-width: 360px;
   width: calc(100% - 32px);
@@ -6729,37 +6830,58 @@ body.is-login-screen .main-content {
     max-height: 70dvh !important;
   }
 
-  /* P0 #1a — Calificador en móvil: fijar únicamente Alumno (148px) para liberar >= 215px de captura */
-  .notion-table-gradebook th:first-child,
-  .notion-table-gradebook td:first-child,
-  .notion-table-gradebook .col-sticky-1 {
+  /* Modales v84: cuerpo desplazable sin recortar footer ni botones de acción */
+  .modal-content {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: 90dvh !important;
+    overflow: hidden !important;
+  }
+
+  .modal-header,
+  .modal-footer {
+    flex-shrink: 0 !important;
+  }
+
+  .modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+  }
+
+  /* P0 #1a — Calificador en móvil (sin afectar Sábana): Matrícula 114px y Alumno sticky 148px */
+  .notion-table-gradebook:not(.attendance-sabana-table) th:first-child,
+  .notion-table-gradebook:not(.attendance-sabana-table) td:first-child,
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-1 {
     position: static !important;
     left: auto !important;
     z-index: auto !important;
-    width: 96px !important;
-    min-width: 96px !important;
-    max-width: 96px !important;
+    width: 114px !important;
+    min-width: 114px !important;
+    max-width: 114px !important;
     box-shadow: none !important;
   }
 
-  .notion-table-gradebook thead th:first-child,
-  .notion-table-gradebook thead th.col-sticky-1 {
+  .notion-table-gradebook:not(.attendance-sabana-table) thead th:first-child,
+  .notion-table-gradebook:not(.attendance-sabana-table) thead th.col-sticky-1 {
     position: sticky !important;
     top: 0 !important;
     left: auto !important;
     z-index: 35 !important;
   }
 
-  .notion-table-gradebook .col-sticky-2 {
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-2 {
     position: sticky !important;
     left: 0 !important;
     width: 148px !important;
     min-width: 148px !important;
     max-width: 148px !important;
+    overflow: hidden !important;
     z-index: 25 !important;
   }
 
-  .notion-table-gradebook thead th.col-sticky-2 {
+  .notion-table-gradebook:not(.attendance-sabana-table) thead th.col-sticky-2 {
     position: sticky !important;
     top: 0 !important;
     left: 0 !important;
@@ -6769,13 +6891,26 @@ body.is-login-screen .main-content {
     z-index: 65 !important;
   }
 
-  .notion-table-gradebook .col-sticky-2 .rollup-cell {
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-2 .rollup-badge {
+    display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
     gap: 3px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
   }
 
-  .notion-table-gradebook .col-sticky-2 .rollup-name {
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-2 .rollup-icon {
+    display: none !important;
+  }
+
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-2 .rollup-mobile-hint {
+    margin-left: 0 !important;
+    font-size: 11px !important;
+  }
+
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-2 .rollup-name {
     white-space: normal !important;
     line-height: 1.25 !important;
     font-size: 12px !important;
@@ -6785,14 +6920,26 @@ body.is-login-screen .main-content {
     overflow: hidden !important;
   }
 
-  /* P0 #1b — Asistencias Sábana en móvil: fijar únicamente Alumno (142px) para ver fechas */
+  /* P0 #1b — Asistencias Sábana en móvil: # 40px, Matrícula 108px, solo Alumno sticky 142px y tfoot sin flotar */
   .attendance-sabana-table th:first-child,
   .attendance-sabana-table td:first-child,
-  .attendance-sabana-table .col-sabana-col-1,
+  .attendance-sabana-table .col-sabana-col-1 {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    box-shadow: none !important;
+  }
+
   .attendance-sabana-table .col-sabana-col-2 {
     position: static !important;
     left: auto !important;
     z-index: auto !important;
+    width: 108px !important;
+    min-width: 108px !important;
+    max-width: 108px !important;
     box-shadow: none !important;
   }
 
@@ -6802,14 +6949,6 @@ body.is-login-screen .main-content {
     top: 0 !important;
     left: auto !important;
     z-index: 35 !important;
-  }
-
-  .attendance-sabana-table tfoot td.col-sabana-col-1,
-  .attendance-sabana-table tfoot td.col-sabana-col-2 {
-    position: sticky !important;
-    bottom: 0 !important;
-    left: auto !important;
-    z-index: 30 !important;
   }
 
   .attendance-sabana-table .col-sabana-col-3 {
@@ -6831,14 +6970,23 @@ body.is-login-screen .main-content {
     z-index: 65 !important;
   }
 
+  .attendance-sabana-table tfoot td,
+  .attendance-sabana-table tfoot td.col-sabana-col-1,
+  .attendance-sabana-table tfoot td.col-sabana-col-2 {
+    position: static !important;
+    bottom: auto !important;
+    left: auto !important;
+    z-index: auto !important;
+  }
+
   .attendance-sabana-table tfoot td.col-sabana-col-3 {
     position: sticky !important;
-    bottom: 0 !important;
+    bottom: auto !important;
     left: 0 !important;
     width: 142px !important;
     min-width: 142px !important;
     max-width: 142px !important;
-    z-index: 45 !important;
+    z-index: 25 !important;
   }
 
   .attendance-sabana-table thead th {
@@ -6847,7 +6995,7 @@ body.is-login-screen .main-content {
     line-height: 1.2 !important;
   }
 
-  /* P0 #2 — Evitar colapso a 0px de Nombre del Alumno en Pase Diario, Vaciado Rápido y Directorio */
+  /* P0 #2 — Pase Diario, Vaciado Rápido y Directorio: fijar Nombre en Asistencias Modos 2–3 */
   .attendance-main-area .notion-table,
   .notion-table-directory {
     table-layout: auto !important;
@@ -6875,10 +7023,31 @@ body.is-login-screen .main-content {
 
   .attendance-main-area .notion-table th:nth-child(3),
   .attendance-main-area .col-nombre {
-    min-width: 175px !important;
-    width: 175px !important;
+    position: sticky !important;
+    left: 0 !important;
+    width: 145px !important;
+    min-width: 145px !important;
+    max-width: 145px !important;
     white-space: normal !important;
-    line-height: 1.3 !important;
+    line-height: 1.25 !important;
+    background-color: var(--bg-primary) !important;
+    z-index: 25 !important;
+    border-right: 1px solid var(--border-color) !important;
+    box-shadow: 3px 0 6px rgba(0, 0, 0, 0.06) !important;
+  }
+
+  .attendance-main-area .notion-table thead th:nth-child(3) {
+    top: 0 !important;
+    z-index: 65 !important;
+    background-color: var(--bg-secondary) !important;
+  }
+
+  [data-theme="dark"] .attendance-main-area .notion-table thead th:nth-child(3) {
+    background-color: #252528 !important;
+  }
+
+  [data-theme="dark"] .attendance-main-area .col-nombre {
+    background-color: var(--bg-primary) !important;
   }
 
   .notion-table-directory .col-dir-matricula,
@@ -6966,7 +7135,7 @@ body.is-login-screen .main-content {
     flex-shrink: 0 !important;
   }
 
-  /* P1 #4 & P2 #10 — Inputs >= 16px (sin zoom iOS) y objetivos táctiles cómodos */
+  /* P1 #4 & P2 #10 — Inputs >= 16px (incluidos modales) y objetivos táctiles cómodos */
   .cell-input,
   .firmas-num-input,
   .att-grid-input,
@@ -6976,8 +7145,23 @@ body.is-login-screen .main-content {
   .main-content input[type="number"],
   .main-content input[type="text"],
   .main-content input[type="date"],
-  .main-content select {
+  .main-content select,
+  .modal-backdrop input[type="text"],
+  .modal-backdrop input[type="password"],
+  .modal-backdrop input[type="number"],
+  .modal-backdrop input[type="date"],
+  .modal-backdrop select,
+  .modal-backdrop textarea {
     font-size: 16px !important;
+  }
+
+  .modal-backdrop .form-control {
+    min-height: 40px !important;
+  }
+
+  .unit-date-inputs input[type="date"] {
+    height: auto !important;
+    min-height: 40px !important;
   }
 
   .cell-input,
