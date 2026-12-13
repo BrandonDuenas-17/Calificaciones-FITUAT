@@ -20,7 +20,7 @@
   <!-- Invalidador proactivo de caché: fuerza refresco inmediato si el cliente tiene código desfasado -->
   <script>
     (function() {
-      const CURRENT_APP_VERSION = "2026.12.12.v85";
+      const CURRENT_APP_VERSION = "2026.12.12.v86";
       const storedVersion = localStorage.getItem("fiuat_client_version");
       if (storedVersion !== CURRENT_APP_VERSION) {
         localStorage.setItem("fiuat_client_version", CURRENT_APP_VERSION);
@@ -33,7 +33,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=85">
+  <link rel="stylesheet" href="styles.css?v=86">
   <!-- SheetJS para generación de archivos Excel (.xlsx) nativos -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 </head>
@@ -772,6 +772,28 @@
     </div>
   </div>
 
+  <!-- Modal de Expediente del Alumno (Directorio: Calificaciones y Asistencias en todas las materias del docente) -->
+  <div class="modal-backdrop" id="directoryStudentModal" role="dialog" aria-modal="true" aria-labelledby="dirStudentModalTitle" onclick="if (event.target === this) App.closeDirectoryStudentModal()">
+    <div class="modal-content dir-student-modal-content">
+      <div class="modal-header dir-student-modal-header">
+        <div class="dir-student-header-info">
+          <div class="dir-student-header-badges">
+            <span class="student-modal-badge" id="dirStudentModalMatricula">-</span>
+            <span class="dir-student-carrera-pill" id="dirStudentModalCarrera">-</span>
+          </div>
+          <h3 id="dirStudentModalTitle" style="margin: 4px 0 0 0; font-size: 16px; font-weight: 700; line-height: 1.3;">-</h3>
+        </div>
+        <button type="button" class="btn btn-default btn-sm teacher-account-close-btn" aria-label="Cerrar expediente del alumno" onclick="App.closeDirectoryStudentModal()">✕</button>
+      </div>
+      <div class="modal-body dir-student-modal-body" id="dirStudentModalBody">
+        <!-- Generado dinámicamente por App.openDirectoryStudentModal() -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" onclick="App.closeDirectoryStudentModal()">Cerrar Expediente</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Barra de Navegación Táctil Inferior para Móviles (Estilo Stitch) -->
   <nav class="mobile-bottom-nav" id="mobileBottomNav">
     <button class="mobile-nav-item active" id="mobTabGradebook" onclick="App.switchTab('gradebook')">
@@ -801,11 +823,11 @@
 
   <!-- Supabase JS Client v2 (Nativo para navegador) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script src="math_engine.js?v=85"></script>
-  <script src="supabase_service.js?v=85"></script>
-  <script src="exporter.js?v=85"></script>
-  <script src="app.js?v=85"></script>
-  <script src="attendance_importer.js?v=85"></script>
-  <script src="admin_panel.js?v=85"></script>
+  <script src="math_engine.js?v=86"></script>
+  <script src="supabase_service.js?v=86"></script>
+  <script src="exporter.js?v=86"></script>
+  <script src="app.js?v=86"></script>
+  <script src="attendance_importer.js?v=86"></script>
+  <script src="admin_panel.js?v=86"></script>
 </body>
 </html>

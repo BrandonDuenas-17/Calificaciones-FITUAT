@@ -46,6 +46,8 @@ const App = {
   activeTab: "gradebook", // "admin_dashboard", "gradebook", "attendance", "directory", "teams", "config"
   theme: "light",
   searchTerm: "",
+  directorySearchQuery: "",
+  directoryMobileEditMode: false,
   isSupervising: false,
   supervisingTeacherId: null,
   supervisionEditMode: true,
@@ -4141,17 +4143,194 @@ const App = {
     }, 0);
   },
 
+  normalizeSearchText: function (str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  },
+
+  getStudentCoursesSummary: function (matricula) {
+    const targetMat = String(matricula || "").trim().toLowerCase();
+    const studentsList = (this.data && Array.isArray(this.data.students)) ? this.data.students : [];
+    const student = studentsList.find(s => String(s.matricula || "").trim().toLowerCase() === targetMat) || null;
+    const allCourses = (this.data && Array.isArray(this.data.courses)) ? this.data.courses : [];
+
+    const courses = [];
+    allCourses.forEach(course => {
+      const records = Array.isArray(course.records) ? course.records : [];
+      const rec = records.find(r => String(r.matricula || "").trim().toLowerCase() === targetMat);
+      if (!rec) return;
+
+      const calcs = this.calculateStudentGrades(rec, course);
+      const policy = MathEngine.getAttendancePolicy(course);
+      const numUnits = Number(course.unidadesCount) || 5;
+      const maxF = course.firmasMaxConfig || {};
+      const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
+
+      const units = [];
+      for (let u = 1; u <= numUnits; u++) {
+        const uKey = `u${u}`;
+        const faltasVal = (calcs.faltasU && calcs.faltasU[u] !== undefined)
+          ? calcs.faltasU[u]
+          : (rec.faltas && rec.faltas[uKey] !== undefined ? rec.faltas[uKey] : null);
+        units.push({
+          unidad: u,
+          grade: calcs.evalU[u],
+          firmas: rec.firmas ? rec.firmas[uKey] : null,
+          maxFirmas: maxF[uKey] || 10,
+          examen: rec.examenes ? rec.examenes[uKey] : null,
+          asistenciaPct: rec.asistencia ? rec.asistencia[uKey] : null,
+          participacion: rec.participacion ? rec.participacion[uKey] : null,
+          faltas: faltasVal,
+          isSd: !!(calcs.isSinDerechoU && calcs.isSinDerechoU[u]),
+          isAsistPerdida: !!(calcs.asistenciaPerdidaU && calcs.asistenciaPerdidaU[u])
+        });
+      }
+
+      const sessions = Array.isArray(course.attendanceSessions) ? course.attendanceSessions : [];
+      const attDays = rec.attendanceDays || {};
+      let countP = 0;
+      let countF = 0;
+      let countR = 0;
+      let countJ = 0;
+      const incidents = [];
+      sessions.forEach(sess => {
+        const st = attDays[sess.id] || "";
+        if (st === "P") countP++;
+        else if (st === "F") countF++;
+        else if (st === "R") countR++;
+        else if (st === "J") countJ++;
+        if (st === "F" || st === "R" || st === "J") {
+          incidents.push({
+            fecha: sess.fecha || "",
+            unidad: sess.unidad || 1,
+            tema: sess.tema || "",
+            status: st
+          });
+        }
+      });
+      incidents.sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+
+      const totalMarked = countP + countF + countR + countJ;
+      const semFaltas = this.getStudentSemesterFaltas(rec, course);
+      const faltasEfectivas = (semFaltas !== null && semFaltas !== undefined && !isNaN(Number(semFaltas)))
+        ? Math.round(Number(semFaltas) * 10) / 10
+        : Math.round((countF + countR * 0.5) * 10) / 10;
+
+      const unitPcts = units
+        .map(u => u.asistenciaPct)
+        .filter(v => v !== null && v !== undefined && v !== "" && !isNaN(Number(v)))
+        .map(Number);
+
+      const avgAsistenciaPct = totalMarked > 0
+        ? Math.round(((countP + countR * 0.5 + countJ) / totalMarked) * 100)
+        : (unitPcts.length > 0 ? Math.round(unitPcts.reduce((a, b) => a + b, 0) / unitPcts.length) : null);
+
+      const hasAttendanceData = totalMarked > 0 || unitPcts.length > 0 || faltasEfectivas > 0;
+      const hasAnySd = units.some(u => u.isSd);
+      const hasAnyAsistLoss = units.some(u => u.isAsistPerdida);
+      const estatus = calcs.hasEvaluations
+        ? (calcs.evalFinal >= 70 ? "APROBADO" : "NO APROBADO")
+        : "SIN EVALUAR";
+
+      courses.push({
+        id: course.id,
+        nombre: course.nombre || "Materia sin nombre",
+        grupo: course.grupo || "Grupo A",
+        periodo: this.normalizePeriodo ? this.normalizePeriodo(course.periodo) : (course.periodo || ""),
+        unidadesCount: numUnits,
+        weights: weights,
+        policy: policy,
+        esReprobarCero: !!calcs.esReprobarCero,
+        hasEvaluations: !!calcs.hasEvaluations,
+        evalFinal: calcs.evalFinal,
+        estatus: estatus,
+        proyecto: rec.proyecto,
+        puntosExtra: Number(rec.puntosExtra) || 0,
+        units: units,
+        countP: countP,
+        countF: countF,
+        countR: countR,
+        countJ: countJ,
+        totalMarked: totalMarked,
+        avgAsistenciaPct: avgAsistenciaPct,
+        faltasEfectivas: faltasEfectivas,
+        hasAttendanceData: hasAttendanceData,
+        hasAnySd: hasAnySd,
+        hasAnyAsistLoss: hasAnyAsistLoss,
+        incidents: incidents
+      });
+    });
+
+    courses.sort((a, b) => {
+      const pCmp = String(b.periodo || "").localeCompare(String(a.periodo || ""));
+      if (pCmp !== 0) return pCmp;
+      return String(a.nombre || "").localeCompare(String(b.nombre || ""));
+    });
+
+    const totalCourses = courses.length;
+    const evaluatedCourses = courses.filter(c => c.hasEvaluations && c.evalFinal !== null && c.evalFinal !== undefined);
+    const avgFinal = evaluatedCourses.length > 0
+      ? Math.round((evaluatedCourses.reduce((acc, c) => acc + Number(c.evalFinal || 0), 0) / evaluatedCourses.length) * 10) / 10
+      : null;
+    const totalFaltas = Math.round(courses.reduce((acc, c) => acc + (Number(c.faltasEfectivas) || 0), 0) * 10) / 10;
+    const hasAlerts = courses.some(c => c.hasAnySd || c.hasAnyAsistLoss);
+
+    return {
+      student: student,
+      matricula: student ? student.matricula : String(matricula || ""),
+      courses: courses,
+      totalCourses: totalCourses,
+      avgFinal: avgFinal,
+      totalFaltas: totalFaltas,
+      hasAlerts: hasAlerts
+    };
+  },
+
   // 2. VISTA DE DIRECTORIO MAESTRO DE ALUMNOS (BASE DE DATOS RELACIONAL)
   renderDirectory: function (container) {
     const students = this.data.students || [];
+    const courses = (this.data && Array.isArray(this.data.courses)) ? this.data.courses : [];
+    const courseCountByMat = {};
+    courses.forEach(c => {
+      const seenInCourse = new Set();
+      (c.records || []).forEach(r => {
+        const key = String(r.matricula || "").trim().toLowerCase();
+        if (key && !seenInCourse.has(key)) {
+          seenInCourse.add(key);
+          courseCountByMat[key] = (courseCountByMat[key] || 0) + 1;
+        }
+      });
+    });
 
+    const normQuery = this.normalizeSearchText(this.directorySearchQuery);
+    let visibleCount = 0;
     let rowsHtml = "";
+    let mobileCardsHtml = "";
+
     students.forEach((s, idx) => {
-      const escMat = this.escapeHtml(s.matricula || "");
-      const escNom = this.escapeHtml(s.nombre || "");
-      const escCar = this.escapeHtml(s.carrera || "Ingeniería");
+      const rawMat = s.matricula || "";
+      const rawNom = s.nombre || "";
+      const rawCar = s.carrera || "Ingeniería";
+      const escMat = this.escapeHtml(rawMat);
+      const escNom = this.escapeHtml(rawNom);
+      const escCar = this.escapeHtml(rawCar);
+      const matKey = rawMat.trim().toLowerCase();
+      const cCount = courseCountByMat[matKey] || 0;
+
+      const searchKey = this.normalizeSearchText(`${rawMat} ${rawNom} ${rawCar}`);
+      const isMatch = !normQuery || searchKey.includes(normQuery);
+      if (isMatch) visibleCount++;
+      const escSearch = this.escapeHtml(searchKey);
+
+      const expBtnClass = cCount > 0 ? "btn-dir-expediente" : "btn-dir-expediente-empty";
+      const expBtnLabel = cCount > 0 ? `Expediente (${cCount})` : "Ver ficha";
+      const cardBadgeLabel = cCount > 0 ? `${cCount} ${cCount === 1 ? "materia" : "materias"}` : "Sin materias";
+
       rowsHtml += `
-        <tr>
+        <tr data-dir-search="${escSearch}" style="display: ${isMatch ? '' : 'none'};">
           <td class="col-matricula">
             <input type="text" class="cell-input" value="${escMat}" 
               onfocus="this.select()"
@@ -4167,13 +4346,44 @@ const App = {
               onfocus="this.select()"
               onchange="App.updateDirectoryStudent(${idx}, 'carrera', this.value)" />
           </td>
-          <td style="text-align: center; width: 40px;">
+          <td class="col-dir-expediente" style="text-align: center;">
+            <button type="button" class="btn btn-sm ${expBtnClass}" data-matricula="${escMat}"
+              title="Consultar calificaciones y asistencias del alumno en sus materias"
+              onclick="App.openDirectoryStudentModal(this.dataset.matricula)">
+              📋 ${expBtnLabel}
+            </button>
+          </td>
+          <td style="text-align: center; width: 45px;">
             <button type="button" class="btn-delete-row" 
               title="Eliminar del directorio maestro" onclick="App.deleteDirectoryStudent(${idx})">✕</button>
           </td>
         </tr>
       `;
+
+      mobileCardsHtml += `
+        <button type="button" class="dir-mobile-card" data-dir-search="${escSearch}" data-matricula="${escMat}"
+          style="display: ${isMatch ? '' : 'none'};"
+          onclick="App.openDirectoryStudentModal(this.dataset.matricula)">
+          <div class="dir-mobile-card-main">
+            <div class="dir-mobile-card-name">${escNom || 'Sin nombre registrado'}</div>
+            <div class="dir-mobile-card-meta">
+              <span class="dir-mobile-card-mat">${escMat || 'Sin matrícula'}</span>
+              <span>•</span>
+              <span>${escCar}</span>
+            </div>
+          </div>
+          <div class="dir-mobile-card-right">
+            <span class="dir-mobile-card-badge ${cCount > 0 ? 'has-courses' : ''}">${cardBadgeLabel}</span>
+            <span class="dir-mobile-card-arrow" aria-hidden="true">›</span>
+          </div>
+        </button>
+      `;
     });
+
+    const isMobileEdit = !!this.directoryMobileEditMode;
+    const countText = normQuery
+      ? `Mostrando ${visibleCount} de ${students.length} alumnos`
+      : `Mostrando ${students.length} ${students.length === 1 ? 'alumno' : 'alumnos'}`;
 
     container.innerHTML = `
       <div class="page-title-area">
@@ -4183,7 +4393,7 @@ const App = {
               Directorio Maestro de Alumnos
             </h1>
             <p class="page-desc">
-              Base de datos relacional de estudiantes. Al registrar aquí la matrícula y nombre, cualquier materia (Álgebra Lineal o Cálculo Integral) obtiene el nombre automáticamente mediante <b>Rollup</b>.
+              Busca cualquier alumno para consultar sus calificaciones y asistencias en todas tus materias, o edita el catálogo maestro con <b>Rollup</b>.
             </p>
           </div>
           <div class="header-actions">
@@ -4198,18 +4408,50 @@ const App = {
         </div>
       </div>
 
-      <div class="notion-table-wrapper">
+      <div class="table-toolbar dir-toolbar">
+        <div class="toolbar-left dir-toolbar-left">
+          <div class="search-input-wrap dir-search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="directorySearchInput" class="search-input" aria-label="Buscar alumno en directorio"
+              placeholder="Buscar por matrícula, nombre o carrera..."
+              value="${this.escapeHtml(this.directorySearchQuery)}"
+              oninput="App.filterDirectoryTable(this.value)" />
+            <button type="button" id="dirSearchClearBtn" class="dir-search-clear-btn" aria-label="Limpiar búsqueda"
+              style="display: ${this.directorySearchQuery ? 'inline-flex' : 'none'};"
+              onclick="App.clearDirectorySearch()">✕</button>
+          </div>
+          <button type="button" class="btn btn-default btn-sm dir-mobile-edit-toggle" onclick="App.toggleDirectoryMobileEditMode()">
+            ${isMobileEdit ? '📋 Ver Tarjetas' : '✏️ Editar Tabla'}
+          </button>
+        </div>
+        <div class="toolbar-right">
+          <span id="directoryCountLabel" class="dir-count-label">${countText}</span>
+        </div>
+      </div>
+
+      <div class="directory-mobile-list ${isMobileEdit ? 'is-hidden' : ''}" id="directoryMobileList">
+        ${mobileCardsHtml}
+        <div id="dirMobileEmptyState" class="dir-empty-state" style="display: ${(students.length === 0 || visibleCount === 0) ? 'block' : 'none'};">
+          ${students.length === 0 ? 'No hay alumnos registrados en el directorio maestro.' : 'No se encontraron alumnos que coincidan con tu búsqueda.'}
+        </div>
+      </div>
+
+      <div class="notion-table-wrapper ${isMobileEdit ? 'dir-mobile-table-visible' : 'dir-desktop-only-table'}">
         <table class="notion-table notion-table-directory" style="table-layout: fixed;">
           <thead>
             <tr>
-              <th class="col-dir-matricula" style="width: 180px;"><div class="th-content"><span class="th-icon">Aa</span> Matrícula (Clave Relacional)</div></th>
+              <th class="col-dir-matricula" style="width: 170px;"><div class="th-content"><span class="th-icon">Aa</span> Matrícula (Clave Relacional)</div></th>
               <th class="col-dir-nombre"><div class="th-content"><span class="th-icon">Aa</span> Nombre Completo del Alumno</div></th>
-              <th class="col-dir-carrera" style="width: 220px;"><div class="th-content"><span class="th-icon">#</span> Carrera / Programa</div></th>
+              <th class="col-dir-carrera" style="width: 210px;"><div class="th-content"><span class="th-icon">#</span> Carrera / Programa</div></th>
+              <th class="col-dir-expediente" style="width: 155px; text-align: center;"><div class="th-content" style="justify-content: center;">Expediente</div></th>
               <th style="width: 45px;"></th>
             </tr>
           </thead>
           <tbody>
-            ${rowsHtml || `<tr><td colspan="4" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No hay alumnos en el directorio maestro.</td></tr>`}
+            ${rowsHtml || `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No hay alumnos en el directorio maestro.</td></tr>`}
+            <tr id="dirEmptySearchRow" style="display: ${(students.length > 0 && visibleCount === 0) ? '' : 'none'};">
+              <td colspan="5" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No se encontraron alumnos que coincidan con tu búsqueda.</td>
+            </tr>
           </tbody>
         </table>
         <div class="table-bottom-bar">
@@ -4225,6 +4467,283 @@ const App = {
     setTimeout(() => {
       this.fitGradebookTableHeight();
     }, 0);
+  },
+
+  filterDirectoryTable: function (query) {
+    this.directorySearchQuery = query || "";
+    const normQuery = this.normalizeSearchText(this.directorySearchQuery);
+
+    const rows = document.querySelectorAll(".notion-table-directory tbody tr[data-dir-search]");
+    const cards = document.querySelectorAll("#directoryMobileList .dir-mobile-card[data-dir-search]");
+    let visibleCount = 0;
+
+    rows.forEach(tr => {
+      const match = !normQuery || (tr.dataset.dirSearch || "").includes(normQuery);
+      tr.style.display = match ? "" : "none";
+      if (match) visibleCount++;
+    });
+
+    if (rows.length === 0) {
+      cards.forEach(card => {
+        const match = !normQuery || (card.dataset.dirSearch || "").includes(normQuery);
+        if (match) visibleCount++;
+      });
+    }
+
+    cards.forEach(card => {
+      const match = !normQuery || (card.dataset.dirSearch || "").includes(normQuery);
+      card.style.display = match ? "" : "none";
+    });
+
+    const totalStudents = (this.data && Array.isArray(this.data.students)) ? this.data.students.length : rows.length;
+    const countLabel = document.getElementById("directoryCountLabel");
+    if (countLabel) {
+      countLabel.textContent = normQuery
+        ? `Mostrando ${visibleCount} de ${totalStudents} alumnos`
+        : `Mostrando ${totalStudents} ${totalStudents === 1 ? "alumno" : "alumnos"}`;
+    }
+
+    const clearBtn = document.getElementById("dirSearchClearBtn");
+    if (clearBtn) {
+      clearBtn.style.display = this.directorySearchQuery ? "inline-flex" : "none";
+    }
+
+    const emptyRow = document.getElementById("dirEmptySearchRow");
+    if (emptyRow) {
+      emptyRow.style.display = (totalStudents > 0 && visibleCount === 0) ? "" : "none";
+    }
+
+    const mobileEmpty = document.getElementById("dirMobileEmptyState");
+    if (mobileEmpty) {
+      mobileEmpty.style.display = (totalStudents === 0 || visibleCount === 0) ? "block" : "none";
+      mobileEmpty.textContent = totalStudents === 0
+        ? "No hay alumnos registrados en el directorio maestro."
+        : "No se encontraron alumnos que coincidan con tu búsqueda.";
+    }
+  },
+
+  clearDirectorySearch: function () {
+    const input = document.getElementById("directorySearchInput");
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    this.filterDirectoryTable("");
+  },
+
+  toggleDirectoryMobileEditMode: function () {
+    this.directoryMobileEditMode = !this.directoryMobileEditMode;
+    const container = document.getElementById("tabContentContainer");
+    if (container && this.activeTab === "directory") {
+      this.renderDirectory(container);
+    }
+  },
+
+  openDirectoryStudentModal: function (matricula) {
+    const summary = this.getStudentCoursesSummary(matricula);
+    const matEl = document.getElementById("dirStudentModalMatricula");
+    const carEl = document.getElementById("dirStudentModalCarrera");
+    const titleEl = document.getElementById("dirStudentModalTitle");
+    const bodyEl = document.getElementById("dirStudentModalBody");
+
+    if (matEl) matEl.textContent = summary.matricula || "-";
+    if (carEl) carEl.textContent = (summary.student && summary.student.carrera) ? summary.student.carrera : "Ingeniería";
+    if (titleEl) titleEl.textContent = (summary.student && summary.student.nombre) ? summary.student.nombre : (summary.matricula || "Expediente del Alumno");
+
+    if (!bodyEl) return;
+
+    const avgDisplay = summary.avgFinal !== null ? `${summary.avgFinal}` : "Sin notas";
+    const avgClass = summary.avgFinal === null
+      ? ""
+      : (summary.avgFinal >= 70 ? "is-good" : "is-danger");
+
+    let coursesHtml = "";
+    if (summary.courses.length === 0) {
+      coursesHtml = `
+        <div class="dir-empty-state">
+          Este alumno está registrado en tu Directorio Maestro, pero todavía no aparece inscrito en ninguna materia o grupo activo.
+        </div>
+      `;
+    } else {
+      summary.courses.forEach(c => {
+        const statusLabel = c.hasEvaluations ? `${c.estatus} · ${c.evalFinal} pts` : "SIN EVALUAR";
+        const statusClass = c.hasEvaluations
+          ? (c.evalFinal >= 70 ? "status-aprobado" : "status-reprobado")
+          : "status-pending";
+
+        const unitsHtml = c.units.map(u => {
+          const hasGrade = u.grade !== null && u.grade !== undefined;
+          let valText = hasGrade ? String(u.grade) : "-";
+          if (u.isSd) valText = hasGrade ? (c.esReprobarCero ? "SD (0)" : `SD (${u.grade})`) : "SD";
+
+          let toneClass = "is-muted";
+          if (u.isSd || (hasGrade && u.grade < 60)) toneClass = "is-bad";
+          else if (hasGrade && u.grade < 70) toneClass = "is-warn";
+          else if (hasGrade) toneClass = "is-ok";
+
+          const fVal = (u.firmas !== null && u.firmas !== undefined && u.firmas !== "") ? u.firmas : "-";
+          const eVal = (u.examen !== null && u.examen !== undefined && u.examen !== "") ? u.examen : "-";
+          const hasAsist = u.asistenciaPct !== null && u.asistenciaPct !== undefined && u.asistenciaPct !== "";
+          const showAsist = Number(c.weights.asistencia || 0) > 0 || u.isAsistPerdida || hasAsist;
+          const asistText = u.isAsistPerdida ? "⚠️ 0 pts asist" : (hasAsist ? `Asist: ${u.asistenciaPct}%` : "Asist: -");
+
+          return `
+            <div class="dir-unit-box ${u.isSd ? 'is-sd' : ''}">
+              <div class="dir-unit-label">U${u.unidad}</div>
+              <div class="dir-unit-val ${toneClass}">${this.escapeHtml(valText)}</div>
+              <div class="dir-unit-meta">F: ${this.escapeHtml(fVal)}/${u.maxFirmas} · Ex: ${this.escapeHtml(eVal)}</div>
+              ${showAsist ? `<div class="dir-unit-asist ${u.isAsistPerdida ? 'is-loss' : ''}">${this.escapeHtml(asistText)}</div>` : ''}
+            </div>
+          `;
+        }).join("");
+
+        const proyText = (c.proyecto !== null && c.proyecto !== undefined && c.proyecto !== "") ? c.proyecto : "-";
+        const extraPts = c.puntosExtra ? `+${c.puntosExtra * 5} pts (${c.puntosExtra})` : "0";
+
+        let policyText = "Registro informativo";
+        let policyClass = "";
+        if (c.policy.limiteFaltasActivo) {
+          const ambito = c.policy.isSemestre ? "semestre" : "unidad";
+          if (c.hasAnySd || c.hasAnyAsistLoss) {
+            policyText = `Límite excedido (máx ${c.policy.maxFaltas}/${ambito})`;
+            policyClass = "is-danger";
+          } else {
+            policyText = `En regla (máx ${c.policy.maxFaltas}/${ambito})`;
+            policyClass = "is-ok";
+          }
+        }
+
+        const unitAttChips = c.units
+          .filter(u => (u.asistenciaPct !== null && u.asistenciaPct !== undefined && u.asistenciaPct !== "") || (u.faltas !== null && u.faltas !== undefined && Number(u.faltas) > 0))
+          .map(u => {
+            const pctStr = (u.asistenciaPct !== null && u.asistenciaPct !== undefined && u.asistenciaPct !== "") ? `${u.asistenciaPct}%` : "-";
+            const fStr = (u.faltas !== null && u.faltas !== undefined) ? ` (${u.faltas}F)` : "";
+            return `<span class="dir-att-unit-pill ${u.isSd || u.isAsistPerdida ? 'is-alert' : ''}">U${u.unidad}: ${this.escapeHtml(pctStr)}${this.escapeHtml(fStr)}</span>`;
+          }).join("");
+
+        let incidentsHtml = "";
+        if (c.incidents.length > 0) {
+          const statusNames = { F: "Falta", R: "Retardo", J: "Justificado" };
+          const itemsHtml = c.incidents.map(inc => `
+            <div class="dir-incident-row">
+              <span class="dir-inc-badge status-${this.escapeHtml(inc.status)}">${this.escapeHtml(inc.status)}</span>
+              <span class="dir-inc-date">${this.escapeHtml(inc.fecha || "Sin fecha")}</span>
+              <span class="dir-inc-unit">U${inc.unidad}${inc.tema ? ` · ${this.escapeHtml(inc.tema)}` : ""}</span>
+              <span class="dir-inc-label">${this.escapeHtml(statusNames[inc.status] || inc.status)}</span>
+            </div>
+          `).join("");
+          incidentsHtml = `
+            <details class="dir-incidents-details">
+              <summary>Ver fechas con falta, retardo o justificante (${c.incidents.length})</summary>
+              <div class="dir-incidents-list">${itemsHtml}</div>
+            </details>
+          `;
+        }
+
+        const escCid = this.escapeHtml(c.id);
+        const escMat = this.escapeHtml(summary.matricula);
+
+        coursesHtml += `
+          <section class="dir-course-card">
+            <div class="dir-course-card-head">
+              <div class="dir-course-title-wrap">
+                <h4 class="dir-course-title">${this.escapeHtml(c.nombre)}</h4>
+                <div class="dir-course-badges">
+                  <span class="dir-badge-group">${this.escapeHtml(c.grupo)}</span>
+                  ${c.periodo ? `<span class="dir-badge-period">${this.escapeHtml(c.periodo)}</span>` : ''}
+                  <span class="status-badge ${statusClass}">${this.escapeHtml(statusLabel)}</span>
+                </div>
+              </div>
+              <div class="dir-course-card-actions">
+                <button type="button" class="btn btn-sm btn-default" data-course-id="${escCid}" data-matricula="${escMat}"
+                  onclick="App.jumpToCourseStudent(this.dataset.courseId, this.dataset.matricula, 'gradebook')">
+                  Calificador
+                </button>
+                <button type="button" class="btn btn-sm btn-default" data-course-id="${escCid}" data-matricula="${escMat}"
+                  onclick="App.jumpToCourseStudent(this.dataset.courseId, this.dataset.matricula, 'attendance')">
+                  Asistencias
+                </button>
+              </div>
+            </div>
+
+            <div class="dir-course-section">
+              <div class="dir-course-section-title">Calificaciones</div>
+              <div class="dir-units-grid">${unitsHtml}</div>
+              <div class="dir-extras-row">
+                <span>Proyecto Final: <b>${this.escapeHtml(proyText)}</b></span>
+                <span>Puntos Extra: <b>${this.escapeHtml(extraPts)}</b></span>
+              </div>
+            </div>
+
+            <div class="dir-course-section">
+              <div class="dir-course-section-title">Asistencias</div>
+              ${c.totalMarked > 0 ? `
+                <div class="dir-att-chips-row">
+                  <span class="dir-att-chip chip-p"><b>${c.countP}</b> Presentes</span>
+                  <span class="dir-att-chip chip-f"><b>${c.countF}</b> Faltas</span>
+                  <span class="dir-att-chip chip-r"><b>${c.countR}</b> Retardos</span>
+                  <span class="dir-att-chip chip-j"><b>${c.countJ}</b> Justif.</span>
+                  <span class="dir-att-chip chip-pct">Asistencia: <b>${c.avgAsistenciaPct !== null ? `${c.avgAsistenciaPct}%` : '-'}</b></span>
+                </div>
+              ` : `
+                <div class="dir-att-chips-row">
+                  <span class="dir-att-chip chip-pct">Asistencia promedio: <b>${c.avgAsistenciaPct !== null ? `${c.avgAsistenciaPct}%` : 'Sin pase diario'}</b></span>
+                  <span class="dir-att-chip chip-f">Faltas registradas: <b>${c.faltasEfectivas}</b></span>
+                </div>
+              `}
+              <div class="dir-att-policy-row">
+                <span>Faltas efectivas: <b>${c.faltasEfectivas}</b></span>
+                <span class="dir-att-policy-pill ${policyClass}">${this.escapeHtml(policyText)}</span>
+              </div>
+              ${unitAttChips ? `<div class="dir-att-units-strip">${unitAttChips}</div>` : ''}
+              ${incidentsHtml}
+            </div>
+          </section>
+        `;
+      });
+    }
+
+    bodyEl.innerHTML = `
+      <div class="dir-kpi-strip">
+        <div class="dir-kpi-card">
+          <span class="dir-kpi-label">Materias</span>
+          <span class="dir-kpi-value">${summary.totalCourses}</span>
+        </div>
+        <div class="dir-kpi-card">
+          <span class="dir-kpi-label">Promedio Gral.</span>
+          <span class="dir-kpi-value ${avgClass}">${this.escapeHtml(avgDisplay)}</span>
+        </div>
+        <div class="dir-kpi-card">
+          <span class="dir-kpi-label">Faltas Totales</span>
+          <span class="dir-kpi-value ${summary.hasAlerts ? 'is-danger' : ''}">${summary.totalFaltas}${summary.hasAlerts ? ' ⚠️' : ''}</span>
+        </div>
+      </div>
+      <div class="dir-courses-list">${coursesHtml}</div>
+    `;
+
+    const modal = document.getElementById("directoryStudentModal");
+    if (modal) modal.classList.add("open");
+  },
+
+  closeDirectoryStudentModal: function () {
+    const modal = document.getElementById("directoryStudentModal");
+    if (modal) modal.classList.remove("open");
+  },
+
+  jumpToCourseStudent: function (courseId, matricula, targetTab) {
+    this.closeDirectoryStudentModal();
+    if (!courseId) return;
+    const course = (this.data && Array.isArray(this.data.courses))
+      ? this.data.courses.find(c => c.id === courseId)
+      : null;
+    this.activeCourseId = courseId;
+    if (course && course.periodo && this.normalizePeriodo) {
+      this.selectedSemester = this.normalizePeriodo(course.periodo);
+    }
+    if ((targetTab || "gradebook") === "gradebook") {
+      this.searchTerm = matricula || "";
+    }
+    this.switchTab(targetTab || "gradebook");
   },
 
   // 3. VISTA DE PUBLICACIÓN EN TEAMS
@@ -7015,6 +7534,7 @@ const App = {
         this.closeEditAttendanceModal();
         this.closeExcelAttendanceImportModal();
         this.closeTeacherAccountModal();
+        this.closeDirectoryStudentModal();
       }
     });
 

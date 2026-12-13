@@ -482,3 +482,114 @@ test("A7 y A10: deduplicación conserva participaciones y calendario oficial mig
   assert.equal(gap1Session.unidad, 1);
   assert.equal(gap2Session.unidad, 2); // Antes caía incorrectamente en U1
 });
+
+test("Directorio: normalizeSearchText ignora acentos y getStudentCoursesSummary agrega notas y asistencias multi-materia", () => {
+  assert.equal(App.normalizeSearchText("  GONZÁLEZ Turrúbiates  "), "gonzalez turrubiates");
+  assert.equal(App.normalizeSearchText("2231330040"), "2231330040");
+
+  const prevData = App.data;
+  try {
+    App.data = {
+      students: [
+        { matricula: "2231330040", nombre: "ANGELINO HERNÁNDEZ ANTHONY", carrera: "ISC" },
+        { matricula: "2231339999", nombre: "ALUMNO SIN MATERIAS", carrera: "IND" }
+      ],
+      courses: [
+        {
+          id: "c_old",
+          nombre: "Álgebra Lineal",
+          grupo: "Grupo A",
+          periodo: "2026 - 1 PRIMAVERA",
+          unidadesCount: 2,
+          firmasMaxConfig: { u1: 10, u2: 10 },
+          gradingWeights: { firmas: 50, examen: 50, asistencia: 0, participacion: 0 },
+          asistenciaConfig: { limiteFaltasActivo: true, consecuenciaActiva: true, ambitoLimite: "unidad", maxFaltas: 2, modoExceder: "sin_derecho" },
+          attendanceSessions: [
+            { id: "s1", unidad: 1, fecha: "2026-02-02", tema: "Intro" },
+            { id: "s2", unidad: 1, fecha: "2026-02-03", tema: "Vectores" },
+            { id: "s3", unidad: 1, fecha: "2026-02-04", tema: "Matrices" }
+          ],
+          records: [
+            {
+              matricula: "2231330040",
+              firmas: { u1: 10, u2: 8 },
+              examenes: { u1: 80, u2: 80 },
+              attendanceDays: { s1: "P", s2: "F", s3: "R" },
+              faltas: { u1: 1.5, u2: 0 },
+              asistencia: { u1: 50, u2: 100 },
+              proyecto: 90,
+              puntosExtra: 0
+            }
+          ]
+        },
+        {
+          id: "c_new",
+          nombre: "Diseño de Experimentos",
+          grupo: "Grupo F",
+          periodo: "2026 - 3 OTOÑO",
+          unidadesCount: 2,
+          firmasMaxConfig: { u1: 10, u2: 10 },
+          gradingWeights: { firmas: 40, examen: 40, asistencia: 20, participacion: 0 },
+          asistenciaConfig: { limiteFaltasActivo: true, consecuenciaActiva: true, ambitoLimite: "unidad", maxFaltas: 1, modoExceder: "perder_asistencia" },
+          attendanceSessions: [
+            { id: "n1", unidad: 1, fecha: "2026-09-01", tema: "ANOVA" },
+            { id: "n2", unidad: 1, fecha: "2026-09-02", tema: "Factores" }
+          ],
+          records: [
+            {
+              matricula: "2231330040",
+              firmas: { u1: 10, u2: 10 },
+              examenes: { u1: 100, u2: 100 },
+              asistencia: { u1: 0, u2: 100 },
+              faltas: { u1: 2, u2: 0 },
+              attendanceDays: { n1: "F", n2: "F" },
+              proyecto: 100,
+              puntosExtra: 0
+            }
+          ]
+        }
+      ]
+    };
+
+    const summary = App.getStudentCoursesSummary("2231330040");
+    assert.equal(summary.student.nombre, "ANGELINO HERNÁNDEZ ANTHONY");
+    assert.equal(summary.totalCourses, 2);
+    // Ordenado por periodo más reciente primero (2026 - 3 OTOÑO)
+    assert.equal(summary.courses[0].id, "c_new");
+    assert.equal(summary.courses[1].id, "c_old");
+
+    // En c_new excede 1 falta con perder_asistencia -> U1 pierde los 20 pts de asistencia (40 + 40 = 80), U2=100, Proy=100 => Final 93
+    assert.equal(summary.courses[0].hasAnyAsistLoss, true);
+    assert.equal(summary.courses[0].countF, 2);
+    assert.equal(summary.courses[0].incidents.length, 2);
+    assert.equal(summary.courses[0].evalFinal, 93);
+
+    // En c_old: U1=(100*0.5+80*0.5)=90, U2=(80*0.5+80*0.5)=80, Proy=90 => Final 87; P=1, F=1, R=1
+    assert.equal(summary.courses[1].countP, 1);
+    assert.equal(summary.courses[1].countF, 1);
+    assert.equal(summary.courses[1].countR, 1);
+    assert.equal(summary.courses[1].evalFinal, 87);
+    assert.equal(summary.avgFinal, 90);
+    assert.equal(summary.hasAlerts, true);
+  } finally {
+    App.data = prevData;
+  }
+});
+
+test("Directorio: getStudentCoursesSummary maneja alumno sin materias inscritas", () => {
+  const prevData = App.data;
+  try {
+    App.data = {
+      students: [{ matricula: "2231339999", nombre: "ALUMNO SIN MATERIAS", carrera: "IND" }],
+      courses: []
+    };
+    const emptySummary = App.getStudentCoursesSummary("2231339999");
+    assert.equal(emptySummary.student.nombre, "ALUMNO SIN MATERIAS");
+    assert.equal(emptySummary.totalCourses, 0);
+    assert.equal(emptySummary.avgFinal, null);
+    assert.equal(emptySummary.hasAlerts, false);
+    assert.deepEqual(emptySummary.courses, []);
+  } finally {
+    App.data = prevData;
+  }
+});
