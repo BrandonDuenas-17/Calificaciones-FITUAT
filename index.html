@@ -37,9 +37,9 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=87">
+  <link rel="stylesheet" href="styles.css?v=88">
   <!-- SheetJS 0.20.3 local en vendor/ (parcheada CVE-2023-30533 y CVE-2024-22363) -->
-  <script src="vendor/xlsx.full.min.js?v=87"></script>
+  <script src="vendor/xlsx.full.min.js?v=88"></script>
 </head>
 <body>
 
@@ -92,11 +92,11 @@
   </footer>
 
   <!-- Modal de Importación Masiva desde Excel / Teams -->
-  <div class="modal-backdrop" id="bulkImportModal">
+  <div class="modal-backdrop" id="bulkImportModal" role="dialog" aria-modal="true" aria-labelledby="bulkImportModalTitle">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Pegar Lista de Alumnos desde Excel</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeBulkImportModal()">✕</button>
+        <h3 id="bulkImportModalTitle">Pegar Lista de Alumnos desde Excel</h3>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeBulkImportModal()">✕</button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
@@ -120,11 +120,11 @@
   </div>
 
   <!-- Modal de Nueva Materia / Grupo -->
-  <div class="modal-backdrop" id="newCourseModal">
+  <div class="modal-backdrop" id="newCourseModal" role="dialog" aria-modal="true" aria-labelledby="newCourseModalTitle">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Crear Nueva Materia / Grupo</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeNewCourseModal()">✕</button>
+        <h3 id="newCourseModalTitle">Crear Nueva Materia / Grupo</h3>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeNewCourseModal()">✕</button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
@@ -132,7 +132,7 @@
         </p>
         <div class="form-group">
           <label>Nombre de la Materia:</label>
-          <input type="text" id="newCourseNombre" class="form-control" list="materiasFrecuentes" placeholder="Ej. Álgebra Lineal" />
+          <input type="text" id="newCourseNombre" class="form-control" list="materiasFrecuentes" placeholder="Ej. Álgebra Lineal" maxlength="120" />
           <datalist id="materiasFrecuentes">
             <option value="Álgebra Lineal">
             <option value="Cálculo Integral">
@@ -147,11 +147,11 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div class="form-group">
             <label>Grupo:</label>
-            <input type="text" id="newCourseGrupo" class="form-control" placeholder="Ej. Grupo A, Grupo B, 1A" value="Grupo A" />
+            <input type="text" id="newCourseGrupo" class="form-control" placeholder="Ej. Grupo A, Grupo B, 1A" value="Grupo A" maxlength="40" />
           </div>
           <div class="form-group">
             <label>Periodo Escolar / Semestre:</label>
-            <input type="text" id="newCoursePeriodo" class="form-control" placeholder="Ej. 2026 - 3 OTOÑO" value="2026 - 3 OTOÑO" list="semestersList" />
+            <input type="text" id="newCoursePeriodo" class="form-control" placeholder="Ej. 2026 - 3 OTOÑO" value="2026 - 3 OTOÑO" list="semestersList" maxlength="40" />
             <datalist id="semestersList">
               <option value="2026 - 3 OTOÑO">
               <option value="2026 - 1 PRIMAVERA">
@@ -171,25 +171,25 @@
   </div>
 
   <!-- Modal de Administración de Lista / Grupo Actual -->
-  <div class="modal-backdrop" id="manageCourseModal">
+  <div class="modal-backdrop" id="manageCourseModal" role="dialog" aria-modal="true" aria-labelledby="manageCourseModalTitle">
     <div class="modal-content" style="max-width: 560px;">
       <div class="modal-header">
         <h3 id="manageCourseModalTitle">⚙️ Ajustes de la Lista y Unidades</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeManageCourseModal()">✕</button>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeManageCourseModal()">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label style="font-weight: 600;">Nombre de la Materia:</label>
-          <input type="text" id="editCourseNombre" class="form-control" />
+          <input type="text" id="editCourseNombre" class="form-control" maxlength="120" />
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div class="form-group">
             <label style="font-weight: 600;">Grupo:</label>
-            <input type="text" id="editCourseGrupo" class="form-control" />
+            <input type="text" id="editCourseGrupo" class="form-control" maxlength="40" />
           </div>
           <div class="form-group">
             <label style="font-weight: 600;">Periodo Escolar / Semestre:</label>
-            <input type="text" id="editCoursePeriodo" class="form-control" placeholder="Ej. 2026 - 3 OTOÑO" list="semestersList" />
+            <input type="text" id="editCoursePeriodo" class="form-control" placeholder="Ej. 2026 - 3 OTOÑO" list="semestersList" maxlength="40" />
           </div>
         </div>
 
@@ -376,17 +376,17 @@
   </div>
 
   <!-- Modal Calendario Escolar Administrativo Oficial UAT 2026 -->
-  <div class="modal-backdrop" id="officialCalendarModal">
+  <div class="modal-backdrop" id="officialCalendarModal" role="dialog" aria-modal="true" aria-labelledby="officialCalendarModalTitle">
     <div class="modal-content modal-content-lg" style="max-width: 960px; max-height: 90vh; overflow-y: auto;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 24px;">🏛️</span>
           <div>
-            <h3 style="margin: 0; font-size: 18px;">Calendario Escolar Administrativo UAT 2026</h3>
+            <h3 id="officialCalendarModalTitle" style="margin: 0; font-size: 18px;">Calendario Escolar Administrativo UAT 2026</h3>
             <p id="officialCalModalSub" style="margin: 2px 0 0; font-size: 12.5px; color: var(--text-secondary);"></p>
           </div>
         </div>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeOfficialCalendarModal()">✕</button>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeOfficialCalendarModal()">✕</button>
       </div>
       <div class="modal-body" id="officialCalModalBody">
         <!-- Renderizado dinámicamente con los meses oficiales y días remarcados -->
@@ -401,11 +401,11 @@
   </div>
 
   <!-- Modal Editar Fecha / Sesión de Asistencia -->
-  <div class="modal-backdrop" id="editAttendanceSessionModal">
+  <div class="modal-backdrop" id="editAttendanceSessionModal" role="dialog" aria-modal="true" aria-labelledby="editAttendanceSessionModalTitle">
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
-        <h3>✏️ Editar Fecha de Clase</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeEditAttendanceModal()">✕</button>
+        <h3 id="editAttendanceSessionModalTitle">✏️ Editar Fecha de Clase</h3>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeEditAttendanceModal()">✕</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="editSessionId" />
@@ -415,7 +415,7 @@
         </div>
         <div class="form-group">
           <label>Tema o Título de la Sesión (Opcional):</label>
-          <input type="text" id="editSessionTopic" class="form-control" placeholder="Ej. Unidad 1: Repaso o Clase 4" />
+          <input type="text" id="editSessionTopic" class="form-control" placeholder="Ej. Unidad 1: Repaso o Clase 4" maxlength="140" />
         </div>
       </div>
       <div class="modal-footer" style="justify-content: space-between;">
@@ -431,7 +431,7 @@
   </div>
 
   <!-- Modal Importar Asistencias desde Archivo Excel Propio -->
-  <div class="modal-backdrop" id="excelAttendanceImportModal">
+  <div class="modal-backdrop" id="excelAttendanceImportModal" role="dialog" aria-modal="true" aria-labelledby="excelAttendanceImportModalTitle">
     <div class="modal-content modal-content-lg" style="max-width: 740px; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -439,13 +439,13 @@
             📊
           </div>
           <div>
-            <h3 style="margin: 0; font-size: 16.5px;">Importar Asistencias desde Archivo Excel</h3>
+            <h3 id="excelAttendanceImportModalTitle" style="margin: 0; font-size: 16.5px;">Importar Asistencias desde Archivo Excel</h3>
             <p style="margin: 2px 0 0; font-size: 12px; color: var(--text-secondary);">
               Sube tu archivo en <b>.xlsx, .xls o .csv</b>. El sistema detecta y vincula faltas y asistencias automáticamente por <b>Matrícula</b> o <b>Nombre</b>.
             </p>
           </div>
         </div>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeExcelAttendanceImportModal()">✕</button>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeExcelAttendanceImportModal()">✕</button>
       </div>
 
       <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 16px 20px;">
@@ -557,11 +557,11 @@
   </div>
 
   <!-- Modal para Cambiar de Profesor -->
-  <div class="modal-backdrop" id="switchTeacherModal">
+  <div class="modal-backdrop" id="switchTeacherModal" role="dialog" aria-modal="true" aria-labelledby="switchTeacherModalTitle">
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
-        <h3>Cambiar de Profesor / Espacio Docente</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeSwitchTeacherModal()">✕</button>
+        <h3 id="switchTeacherModalTitle">Cambiar de Profesor / Espacio Docente</h3>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeSwitchTeacherModal()">✕</button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
@@ -584,47 +584,47 @@
   </div>
 
   <!-- Modal para Registrar Nuevo Docente -->
-  <div class="modal-backdrop" id="registerTeacherModal">
+  <div class="modal-backdrop" id="registerTeacherModal" role="dialog" aria-modal="true" aria-labelledby="registerTeacherModalTitle">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
-        <h3>Alta de Nuevo Profesor</h3>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeRegisterTeacherModal()">✕</button>
+        <h3 id="registerTeacherModalTitle">Alta de Nuevo Profesor</h3>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeRegisterTeacherModal()">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label>Nombre Completo:</label>
-          <input type="text" id="regTeacherNombre" class="form-control" placeholder="Ej. Dr. Armando Garza Treviño" />
+          <input type="text" id="regTeacherNombre" class="form-control" placeholder="Ej. Dr. Armando Garza Treviño" maxlength="120" />
         </div>
         <div class="form-group">
           <label>Usuario Institucional (para inicio de sesión):</label>
-          <input type="text" id="regTeacherUsuario" class="form-control" placeholder="Ej. agarza" />
+          <input type="text" id="regTeacherUsuario" class="form-control" placeholder="Ej. agarza" maxlength="60" />
         </div>
         <div class="form-group">
           <label>Correo Institucional:</label>
-          <input type="email" id="regTeacherCorreo" class="form-control" placeholder="Ej. agarza@docentes.uat.edu.mx" />
+          <input type="email" id="regTeacherCorreo" class="form-control" placeholder="Ej. agarza@docentes.uat.edu.mx" maxlength="120" />
         </div>
         <div class="form-group">
           <label>Contraseña:</label>
-          <input type="password" id="regTeacherPassword" class="form-control" placeholder="Define una contraseña segura" />
+          <input type="password" id="regTeacherPassword" class="form-control" placeholder="Define una contraseña segura" maxlength="72" />
         </div>
         <div class="form-group">
           <label>Departamento / Academia:</label>
-          <input type="text" id="regTeacherDepto" class="form-control" placeholder="Ej. Ciencias Básicas / Sistemas / Mecatrónica" />
+          <input type="text" id="regTeacherDepto" class="form-control" placeholder="Ej. Ciencias Básicas / Sistemas / Mecatrónica" maxlength="100" />
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-default" onclick="App.closeRegisterTeacherModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="App.submitRegisterTeacher()">Registrar y Entrar</button>
+        <button type="button" class="btn btn-default" onclick="App.closeRegisterTeacherModal()">Cancelar</button>
+        <button type="button" id="btnSubmitRegisterTeacher" class="btn btn-primary" onclick="App.submitRegisterTeacher()">Registrar y Entrar</button>
       </div>
     </div>
   </div>
 
   <!-- Modal para Cambiar Contraseña del Docente -->
-  <div class="modal-backdrop" id="changePasswordModal">
+  <div class="modal-backdrop" id="changePasswordModal" role="dialog" aria-modal="true" aria-labelledby="changePasswordModalTitle">
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
-        <h3>Cambiar mi Contraseña</h3>
-        <button id="btnCloseChangePassModal" class="btn btn-default btn-sm" style="border:none;" onclick="App.closeChangePasswordModal()">✕</button>
+        <h3 id="changePasswordModalTitle">Cambiar mi Contraseña</h3>
+        <button type="button" id="btnCloseChangePassModal" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeChangePasswordModal()">✕</button>
       </div>
       <div class="modal-body">
         <div id="forcePasswordChangeBanner" style="display: none; background: rgba(224, 90, 43, 0.1); border: 1px solid rgba(224, 90, 43, 0.35); color: #a84b15; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 12px; line-height: 1.45;">
@@ -635,26 +635,26 @@
         </p>
         <div class="form-group">
           <label>Contraseña Actual:</label>
-          <input type="password" id="changePassCurrent" class="form-control" placeholder="Ingresa tu contraseña actual" autocomplete="current-password" />
+          <input type="password" id="changePassCurrent" class="form-control" placeholder="Ingresa tu contraseña actual" autocomplete="current-password" maxlength="72" />
         </div>
         <div class="form-group">
           <label>Nueva Contraseña:</label>
-          <input type="password" id="changePassNew" class="form-control" placeholder="Mínimo 6 caracteres (distinta a 123)" autocomplete="new-password" />
+          <input type="password" id="changePassNew" class="form-control" placeholder="Mínimo 6 caracteres (distinta a 123)" autocomplete="new-password" maxlength="72" />
         </div>
         <div class="form-group">
           <label>Confirmar Nueva Contraseña:</label>
-          <input type="password" id="changePassConfirm" class="form-control" placeholder="Repite la nueva contraseña" autocomplete="new-password" />
+          <input type="password" id="changePassConfirm" class="form-control" placeholder="Repite la nueva contraseña" autocomplete="new-password" maxlength="72" />
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btnCancelChangePassModal" class="btn btn-default" onclick="App.closeChangePasswordModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="App.submitChangePassword()">Actualizar Contraseña</button>
+        <button type="button" id="btnCancelChangePassModal" class="btn btn-default" onclick="App.closeChangePasswordModal()">Cancelar</button>
+        <button type="button" id="btnSubmitChangePassword" class="btn btn-primary" onclick="App.submitChangePassword()">Actualizar Contraseña</button>
       </div>
     </div>
   </div>
 
   <!-- Modal para Administración de Cuenta Docente y Restablecimiento de Contraseña (Solo Coordinación) -->
-  <div class="modal-backdrop" id="adminManageTeacherModal">
+  <div class="modal-backdrop" id="adminManageTeacherModal" role="dialog" aria-modal="true" aria-labelledby="adminManageTeacherModalTitle">
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -662,11 +662,11 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
           <div>
-            <h3 style="margin: 0; font-size: 16px;">Restablecer Clave de Profesor</h3>
+            <h3 id="adminManageTeacherModalTitle" style="margin: 0; font-size: 16px;">Restablecer Clave de Profesor</h3>
             <span style="font-size: 12px; color: var(--text-tertiary); font-weight: 600; text-transform: uppercase;">Coordinación Académica FIUAT</span>
           </div>
         </div>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeAdminManageTeacherModal()">✕</button>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ventana" onclick="App.closeAdminManageTeacherModal()">✕</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="adminManageTeacherId" value="" />
@@ -683,22 +683,22 @@
         </div>
 
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.45;">
-          Como <b>Administrador / Coordinador</b>, puedes asignar una nueva clave de acceso al docente o restablecerla a la clave inicial en caso de olvido.
+          Como <b>Administrador / Coordinador</b>, define una contraseña personal o genera una clave temporal segura (mínimo 6 caracteres, distinta de <code>123</code>) para entregársela al docente.
         </p>
 
-        <!-- Botón de Restablecimiento Rápido a 123 -->
+        <!-- Botón de Generación Segura de Clave Temporal -->
         <div style="margin-bottom: 16px;">
-          <button type="button" class="btn btn-default btn-sm" onclick="App.adminQuickResetDefault()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; border-color: #a84b15; color: #a84b15; font-weight: 700; background: rgba(224, 90, 43, 0.05); padding: 9px 12px;">
+          <button type="button" class="btn btn-default btn-sm" onclick="App.adminGenerateTempPassword()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; border-color: #a84b15; color: #a84b15; font-weight: 700; background: rgba(224, 90, 43, 0.05); padding: 9px 12px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
-            <span>Restablecer a Clave Predeterminada ("123")</span>
+            <span>Generar Clave Temporal Segura</span>
           </button>
         </div>
 
         <div class="form-group">
           <label>Nueva Contraseña para el Docente:</label>
           <div style="position: relative;">
-            <input type="password" id="adminManageNewPass" class="form-control" placeholder="Mínimo 4 caracteres (ej. 123 o clave personalizada)" style="padding-right: 40px;" />
-            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageNewPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" title="Ver/Ocultar contraseña">
+            <input type="password" id="adminManageNewPass" class="form-control" placeholder="Mínimo 6 caracteres (distinta a 123)" style="padding-right: 40px;" autocomplete="new-password" maxlength="72" />
+            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageNewPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" aria-label="Mostrar u ocultar nueva contraseña" title="Ver/Ocultar contraseña">
               👁️
             </button>
           </div>
@@ -707,8 +707,8 @@
         <div class="form-group">
           <label>Confirmar Nueva Contraseña:</label>
           <div style="position: relative;">
-            <input type="password" id="adminManageConfirmPass" class="form-control" placeholder="Repite la nueva contraseña" style="padding-right: 40px;" />
-            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageConfirmPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" title="Ver/Ocultar contraseña">
+            <input type="password" id="adminManageConfirmPass" class="form-control" placeholder="Repite la nueva contraseña" style="padding-right: 40px;" autocomplete="new-password" maxlength="72" />
+            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageConfirmPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" aria-label="Mostrar u ocultar confirmación de contraseña" title="Ver/Ocultar contraseña">
               👁️
             </button>
           </div>
@@ -721,8 +721,8 @@
             Tu Contraseña de Administrador (para autorizar el cambio):
           </label>
           <div style="position: relative; margin-top: 4px;">
-            <input type="password" id="adminManageAdminPass" class="form-control" placeholder="Ingresa tu contraseña de Administrador actual" style="padding-right: 40px;" autocomplete="current-password" />
-            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageAdminPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" title="Ver/Ocultar contraseña">
+            <input type="password" id="adminManageAdminPass" class="form-control" placeholder="Ingresa tu contraseña de Administrador actual" style="padding-right: 40px;" autocomplete="current-password" maxlength="72" />
+            <button type="button" onclick="App.toggleAdminPasswordVisibility('adminManageAdminPass')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; color: var(--text-tertiary); padding: 4px;" aria-label="Mostrar u ocultar contraseña de administrador" title="Ver/Ocultar contraseña">
               👁️
             </button>
           </div>
@@ -730,21 +730,21 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-default" onclick="App.closeAdminManageTeacherModal()">Cancelar</button>
-        <button class="btn btn-primary" style="background: var(--uat-orange); border-color: var(--uat-orange); font-weight: 700;" onclick="App.submitAdminResetPassword()">Guardar Nueva Contraseña</button>
+        <button type="button" class="btn btn-default" onclick="App.closeAdminManageTeacherModal()">Cancelar</button>
+        <button type="button" id="btnSubmitAdminResetPass" class="btn btn-primary" style="background: var(--uat-orange); border-color: var(--uat-orange); font-weight: 700;" onclick="App.submitAdminResetPassword()">Guardar Nueva Contraseña</button>
       </div>
     </div>
   </div>
 
   <!-- Modal Táctil / Ficha Rápida del Alumno (Móvil y Consulta Ágil) -->
-  <div class="modal-backdrop" id="studentDetailMobileModal">
+  <div class="modal-backdrop" id="studentDetailMobileModal" role="dialog" aria-modal="true" aria-labelledby="studentModalNombre">
     <div class="modal-content student-modal-content">
       <div class="modal-header">
         <div>
           <span class="student-modal-badge" id="studentModalMatricula">2183207005</span>
           <h3 id="studentModalNombre" style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; line-height: 1.3;">-</h3>
         </div>
-        <button class="btn btn-default btn-sm" style="border:none;" onclick="App.closeStudentMobileModal()">✕</button>
+        <button type="button" class="btn btn-default btn-sm" style="border:none;" aria-label="Cerrar ficha del alumno" onclick="App.closeStudentMobileModal()">✕</button>
       </div>
       <div class="modal-body" id="studentModalBody">
         <!-- Generado reactivamente por App.renderStudentMobileModal() -->
@@ -823,15 +823,15 @@
   </nav>
 
   <!-- Contenedor de Notificaciones Toast -->
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
   <!-- Supabase JS Client v2.49.4 local en vendor/ -->
-  <script src="vendor/supabase.min.js?v=87"></script>
-  <script src="math_engine.js?v=87"></script>
-  <script src="supabase_service.js?v=87"></script>
-  <script src="exporter.js?v=87"></script>
-  <script src="app.js?v=87"></script>
-  <script src="attendance_importer.js?v=87"></script>
-  <script src="admin_panel.js?v=87"></script>
+  <script src="vendor/supabase.min.js?v=88"></script>
+  <script src="math_engine.js?v=88"></script>
+  <script src="supabase_service.js?v=88"></script>
+  <script src="exporter.js?v=88"></script>
+  <script src="app.js?v=88"></script>
+  <script src="attendance_importer.js?v=88"></script>
+  <script src="admin_panel.js?v=88"></script>
 </body>
 </html>

@@ -563,6 +563,7 @@ Object.assign(App, {
       alert("Acceso restringido: Solo Coordinación Académica puede registrar docentes.");
       return;
     }
+    if (this._isSubmittingRegisterTeacher) return;
 
     const nombre = document.getElementById("regTeacherNombre")?.value.trim();
     const usuario = document.getElementById("regTeacherUsuario")?.value.trim().toLowerCase();
@@ -610,29 +611,45 @@ Object.assign(App, {
       }
     };
 
-    const ok = (typeof SupabaseService !== "undefined" && SupabaseService.isInitialized)
-      ? await SupabaseService.createTeacher(newTeacher)
-      : false;
-
-    if (!ok) {
-      alert("Error al registrar docente en Supabase: " + (SupabaseService.lastError || "Verifica tu conexión."));
-      return;
+    const submitBtn = document.getElementById("btnSubmitRegisterTeacher");
+    const prevBtnText = submitBtn ? submitBtn.textContent : "";
+    this._isSubmittingRegisterTeacher = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Registrando...";
     }
 
-    // Refrescar lista ligera desde Supabase
-    const summary = await SupabaseService.fetchAdminTeachersSummary();
-    if (Array.isArray(summary)) {
-      this.teachers = summary.map(t => this.sanitizeTeacher(t));
+    try {
+      const ok = (typeof SupabaseService !== "undefined" && SupabaseService.isInitialized)
+        ? await SupabaseService.createTeacher(newTeacher)
+        : false;
+
+      if (!ok) {
+        alert("Error al registrar docente en Supabase: " + (SupabaseService.lastError || "Verifica tu conexión."));
+        return;
+      }
+
+      // Refrescar lista ligera desde Supabase
+      const summary = await SupabaseService.fetchAdminTeachersSummary();
+      if (Array.isArray(summary)) {
+        this.teachers = summary.map(t => this.sanitizeTeacher(t));
+      }
+
+      ["regTeacherNombre", "regTeacherUsuario", "regTeacherCorreo", "regTeacherPassword", "regTeacherDepto"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      this.closeRegisterTeacherModal();
+      this.render();
+      this.showToast(`Profesor ${nombre} registrado con éxito en Supabase.`);
+    } finally {
+      this._isSubmittingRegisterTeacher = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText || "Registrar y Entrar";
+      }
     }
-
-    ["regTeacherNombre", "regTeacherUsuario", "regTeacherCorreo", "regTeacherPassword", "regTeacherDepto"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
-
-    this.closeRegisterTeacherModal();
-    this.render();
-    this.showToast(`Profesor ${nombre} registrado con éxito en Supabase.`);
   },
 
   // =========================================================================
@@ -673,7 +690,7 @@ Object.assign(App, {
   },
 
   submitChangePassword: async function() {
-    if (!this.currentUser) return;
+    if (!this.currentUser || this._isSubmittingChangePass) return;
 
     const currentPass = (document.getElementById("changePassCurrent")?.value || "").trim();
     const newPass = (document.getElementById("changePassNew")?.value || "").trim();
@@ -704,35 +721,51 @@ Object.assign(App, {
       return;
     }
 
-    this.showToast("Actualizando contraseña cifrada en Supabase...", "info");
-    const updatedInCloud = await SupabaseService.updatePassword(currentPass, newPass);
-
-    if (!updatedInCloud) {
-      alert(SupabaseService.lastError || "Error al actualizar la contraseña en Supabase. Verifica tu contraseña actual.");
-      return;
+    const submitBtn = document.getElementById("btnSubmitChangePassword");
+    const prevBtnText = submitBtn ? submitBtn.textContent : "";
+    this._isSubmittingChangePass = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Actualizando...";
     }
 
-    // Sincronizar marca de tiempo tras actualizar contraseña en teachers
-    if (!this.isSupervising) {
-      this._lastServerUpdatedAt = null;
+    try {
+      this.showToast("Actualizando contraseña cifrada en Supabase...", "info");
+      const updatedInCloud = await SupabaseService.updatePassword(currentPass, newPass);
+
+      if (!updatedInCloud) {
+        alert(SupabaseService.lastError || "Error al actualizar la contraseña en Supabase. Verifica tu contraseña actual.");
+        return;
+      }
+
+      // Sincronizar marca de tiempo tras actualizar contraseña en teachers
+      if (!this.isSupervising) {
+        this._lastServerUpdatedAt = null;
+      }
+
+      this._mustChangePasswordModal = false;
+      this.mustChangePassword = false;
+
+      ["changePassCurrent", "changePassNew", "changePassConfirm"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      this.closeChangePasswordModal(true);
+
+      if (this.currentUser && !this.isAdmin() && !this.isSupervising && (!this.data || !Array.isArray(this.data.courses) || this.data.courses.length === 0)) {
+        await this._hydrateAuthenticatedSession(this.currentUser, false);
+        this.render();
+      }
+
+      this.showToast("¡Tu contraseña ha sido actualizada y cifrada con éxito en Supabase!");
+    } finally {
+      this._isSubmittingChangePass = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText || "Actualizar Contraseña";
+      }
     }
-
-    this._mustChangePasswordModal = false;
-    this.mustChangePassword = false;
-
-    ["changePassCurrent", "changePassNew", "changePassConfirm"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
-
-    this.closeChangePasswordModal(true);
-
-    if (this.currentUser && !this.isAdmin() && !this.isSupervising && (!this.data || !Array.isArray(this.data.courses) || this.data.courses.length === 0)) {
-      await this._hydrateAuthenticatedSession(this.currentUser, false);
-      this.render();
-    }
-
-    this.showToast("¡Tu contraseña ha sido actualizada y cifrada con éxito en Supabase!");
   },
 
   // =========================================================================
@@ -763,27 +796,60 @@ Object.assign(App, {
     if (nameDiv) nameDiv.textContent = teacher.nombre;
     if (userDiv) userDiv.textContent = `Usuario: @${teacher.usuario} • ${teacher.correo || "Sin correo registrado"}`;
     if (deptoDiv) deptoDiv.textContent = teacher.departamento || "Facultad de Ingeniería Tampico";
-    if (newPassInput) newPassInput.value = "";
-    if (confPassInput) confPassInput.value = "";
-    if (adminPassInput) adminPassInput.value = "";
+    [newPassInput, confPassInput, adminPassInput].forEach(inp => {
+      if (inp) {
+        inp.value = "";
+        inp.type = "password";
+      }
+    });
 
     const modal = document.getElementById("adminManageTeacherModal");
     if (modal) modal.classList.add("open");
   },
 
   closeAdminManageTeacherModal: function() {
-    const adminPassInput = document.getElementById("adminManageAdminPass");
-    if (adminPassInput) adminPassInput.value = "";
+    ["adminManageNewPass", "adminManageConfirmPass", "adminManageAdminPass"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.value = "";
+        el.type = "password";
+      }
+    });
     const modal = document.getElementById("adminManageTeacherModal");
     if (modal) modal.classList.remove("open");
   },
 
-  adminQuickResetDefault: function() {
+  adminGenerateTempPassword: function() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    if (typeof window !== "undefined" && window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(6);
+      window.crypto.getRandomValues(bytes);
+      for (let i = 0; i < bytes.length; i++) {
+        code += alphabet[bytes[i] % alphabet.length];
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        code += alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+    }
+    const tempPass = "FIUAT-" + code;
     const newPassInput = document.getElementById("adminManageNewPass");
     const confPassInput = document.getElementById("adminManageConfirmPass");
-    if (newPassInput) newPassInput.value = "123";
-    if (confPassInput) confPassInput.value = "123";
-    this.showToast("Contraseña preestablecida en '123' (el docente deberá cambiarla al entrar). Confirma con tu clave de Admin.");
+    [newPassInput, confPassInput].forEach(inp => {
+      if (inp) {
+        inp.value = tempPass;
+        inp.type = "text";
+      }
+    });
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(tempPass).catch(() => {});
+    }
+    this.showToast(`Clave temporal generada: ${tempPass}. Confirma abajo con tu contraseña de Coordinación.`, "info");
+  },
+
+  adminQuickResetDefault: function() {
+    return this.adminGenerateTempPassword();
   },
 
   toggleAdminPasswordVisibility: function(inputId) {
@@ -797,6 +863,7 @@ Object.assign(App, {
       alert("Acceso denegado: Operación reservada para Coordinación Académica.");
       return;
     }
+    if (this._isSubmittingAdminReset) return;
 
     const teacherId = (document.getElementById("adminManageTeacherId")?.value || "").trim();
     const newPass = (document.getElementById("adminManageNewPass")?.value || "").trim();
@@ -816,8 +883,12 @@ Object.assign(App, {
       alert("Por favor ingresa y confirma la nueva contraseña.");
       return;
     }
-    if (newPass.length < 3) {
-      alert("La contraseña debe tener al menos 3 caracteres.");
+    if (newPass.length < 6) {
+      alert("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (newPass === "123") {
+      alert("Por seguridad, no se permite restablecer a '123'. Usa una clave personal o genera una clave temporal segura.");
       return;
     }
     if (newPass !== confPass) {
@@ -832,16 +903,31 @@ Object.assign(App, {
 
     const teacher = this.teachers.find(t => t.id === teacherId);
     const teacherName = teacher ? teacher.nombre : "del docente";
-
-    this.showToast("Validando credenciales de administrador y actualizando contraseña...", "info");
-    const saved = await SupabaseService.adminResetTeacherPassword(adminPass, teacherId, newPass);
-
-    if (!saved) {
-      alert("Error al restablecer contraseña: " + (SupabaseService.lastError || "Credenciales de administrador incorrectas."));
-      return;
+    const submitBtn = document.getElementById("btnSubmitAdminResetPass");
+    const prevBtnText = submitBtn ? submitBtn.textContent : "";
+    this._isSubmittingAdminReset = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Guardando...";
     }
 
-    this.closeAdminManageTeacherModal();
-    this.showToast(`¡Contraseña de ${teacherName} restablecida y cifrada exitosamente!`);
+    try {
+      this.showToast("Validando credenciales de administrador y actualizando contraseña...", "info");
+      const saved = await SupabaseService.adminResetTeacherPassword(adminPass, teacherId, newPass);
+
+      if (!saved) {
+        alert("Error al restablecer contraseña: " + (SupabaseService.lastError || "Credenciales de administrador incorrectas."));
+        return;
+      }
+
+      this.closeAdminManageTeacherModal();
+      this.showToast(`¡Contraseña de ${teacherName} restablecida y cifrada exitosamente!`);
+    } finally {
+      this._isSubmittingAdminReset = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText || "Guardar Nueva Contraseña";
+      }
+    }
   }
 });

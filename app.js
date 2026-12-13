@@ -1440,7 +1440,7 @@ const App = (() => {
 
     let records = course.records || [];
     let visibleCount = 0;
-    const searchLower = (this.searchTerm || "").toLowerCase().trim();
+    const searchLower = this.normalizeSearchText(this.searchTerm || "");
 
     const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
     const showAsist = Number(weights.asistencia) > 0;
@@ -1451,7 +1451,7 @@ const App = (() => {
       const student = studentsMap[rec.matricula] || { nombre: "Alumno no registrado en Base Maestra" };
       const calcs = this.calculateStudentGrades(rec, course);
 
-      const searchData = (rec.matricula + " " + (student.nombre || "")).toLowerCase();
+      const searchData = this.normalizeSearchText((rec.matricula || "") + " " + (student.nombre || ""));
       const isMatch = !searchLower || searchData.includes(searchLower);
       if (isMatch) visibleCount++;
 
@@ -1958,10 +1958,11 @@ const App = (() => {
 
       <div class="table-toolbar">
         <div class="toolbar-left">
-          <div class="search-input-wrap">
+          <div class="search-input-wrap search-input-wrap-clearable">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" class="search-input" placeholder="Buscar por matrícula o nombre..." 
-              value="${this.escapeHtml(this.searchTerm)}" oninput="App.handleSearch(this.value)" />
+            <input type="search" id="gradebookSearchInput" class="search-input" aria-label="Buscar alumno por matrícula o nombre" placeholder="Buscar por matrícula o nombre..." 
+              value="${this.escapeHtml(this.searchTerm)}" oninput="App.handleSearch(this.value)" autocomplete="off" />
+            <button type="button" id="btnClearGradebookSearch" class="dir-search-clear-btn" aria-label="Limpiar búsqueda" onclick="App.clearGradebookSearch()" style="display: ${this.searchTerm ? 'inline-flex' : 'none'};">✕</button>
           </div>
           <button type="button" class="btn-focus-toggle" onclick="App.toggleGradebookFocusMode()" title="Maximizar área de calificaciones (Inmovilizado estilo Excel)">
             <span id="btnFocusIcon">${this.isGradebookFocused ? '⤡' : '⤢'}</span>
@@ -2007,7 +2008,9 @@ const App = (() => {
             </tr>
           </thead>
           <tbody id="gradebookTableBody">
-            ${rowsHtml || `<tr><td colspan="${totalTableCols}" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No se encontraron alumnos registrados.</td></tr>`}
+            ${rowsHtml
+              ? `${rowsHtml}<tr id="gradebookEmptySearchRow" style="display: ${visibleCount === 0 ? '' : 'none'};"><td colspan="${totalTableCols}" class="gradebook-empty-search-cell">No se encontraron alumnos para «<b id="gradebookEmptySearchQuery">${this.escapeHtml(this.searchTerm)}</b>». <button type="button" class="btn btn-default btn-xs" onclick="App.clearGradebookSearch()">Limpiar búsqueda</button></td></tr>`
+              : `<tr><td colspan="${totalTableCols}" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No se encontraron alumnos registrados.</td></tr>`}
           </tbody>
           <tfoot>
             <tr class="notion-table-footer">
@@ -5906,23 +5909,44 @@ const App = (() => {
     }
   },
 
-  // Filtrado instantáneo en vivo (DOM Directo sin destruir la tabla)
+  // Filtrado instantáneo en vivo (DOM Directo sin destruir la tabla, insensible a acentos)
   handleSearch: function (term) {
-    this.searchTerm = (term || "").trim().toLowerCase();
+    this.searchTerm = (term || "").trim();
+    const normQuery = this.normalizeSearchText(this.searchTerm);
     const rows = document.querySelectorAll("#gradebookTableBody tr[data-search]");
     let visibleCount = 0;
 
     rows.forEach(row => {
       const searchData = row.getAttribute('data-search') || '';
-      const match = !this.searchTerm || searchData.includes(this.searchTerm);
+      const match = !normQuery || searchData.includes(normQuery);
       row.style.display = match ? '' : 'none';
       if (match) visibleCount++;
     });
+
+    const clearBtn = document.getElementById("btnClearGradebookSearch");
+    if (clearBtn) clearBtn.style.display = this.searchTerm ? "inline-flex" : "none";
+
+    const emptyRow = document.getElementById("gradebookEmptySearchRow");
+    if (emptyRow) {
+      const showEmpty = rows.length > 0 && visibleCount === 0;
+      emptyRow.style.display = showEmpty ? "" : "none";
+      if (showEmpty) {
+        const qEl = document.getElementById("gradebookEmptySearchQuery");
+        if (qEl) qEl.textContent = this.searchTerm;
+      }
+    }
 
     const countEl = document.getElementById('studentCountDisplay');
     if (countEl) {
       countEl.innerHTML = `Mostrando <b>${visibleCount}</b> alumnos`;
     }
+  },
+
+  clearGradebookSearch: function () {
+    const input = document.getElementById("gradebookSearchInput");
+    if (input) input.value = "";
+    this.handleSearch("");
+    if (input) input.focus();
   },
 
   // Búsqueda individual de alumno (Para Teams / Proyector)
@@ -6252,23 +6276,41 @@ const App = (() => {
     reader.readAsText(file);
   },
 
-  showToast: function (msg) {
+  showToast: function (msg, type = "success") {
     const container = document.getElementById("toastContainer");
     if (!container) return;
 
+    const allowed = { success: true, warning: true, error: true, info: true };
+    const safeType = allowed[type] ? type : "success";
+
+    while (container.children.length >= 4) {
+      container.firstElementChild.remove();
+    }
+
+    const iconMap = {
+      success: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>`,
+      warning: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--uat-orange)" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      error: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+      info: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`
+    };
+
     const toast = document.createElement("div");
-    toast.className = "toast";
-    toast.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`;
+    toast.className = `toast toast--${safeType}`;
+    if (safeType === "error") {
+      toast.setAttribute("role", "alert");
+    }
+    toast.innerHTML = iconMap[safeType];
     const span = document.createElement("span");
     span.textContent = String(msg ?? "");
     toast.appendChild(span);
     container.appendChild(toast);
 
+    const durationMs = (safeType === "warning" || safeType === "error") ? 4500 : 3200;
     setTimeout(() => {
       toast.style.opacity = "0";
       toast.style.transition = "opacity 0.3s";
       setTimeout(() => toast.remove(), 300);
-    }, 3000);
+    }, durationMs);
   },
 
   showUndoToast: function (msg, onUndo) {
