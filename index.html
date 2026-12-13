@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f2744">
   <link rel="icon" type="image/png" href="Logos/FI-SOLO-COLOR.png">
   <title>Sistema de Calificaciones • Facultad de Ingeniería Tampico (FIUAT - UAT)</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://xjlqzwigqmevbffaavjl.supabase.co wss://xjlqzwigqmevbffaavjl.supabase.co data: blob:; img-src 'self' data: https:; font-src 'self' data: https:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://xjlqzwigqmevbffaavjl.supabase.co wss://xjlqzwigqmevbffaavjl.supabase.co; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
@@ -14,13 +14,17 @@
   <!-- Blindaje Anti-Clickjacking: evita incrustación no autorizada en iframes maliciosos -->
   <script>
     if (window.top !== window.self) {
-      window.top.location = window.self.location;
+      try {
+        window.top.location = window.self.location;
+      } catch (_) {
+        document.documentElement.innerHTML = "";
+      }
     }
   </script>
   <!-- Invalidador proactivo de caché: fuerza refresco inmediato si el cliente tiene código desfasado -->
   <script>
     (function() {
-      const CURRENT_APP_VERSION = "2026.12.12.v86";
+      const CURRENT_APP_VERSION = "2026.12.12.v87";
       const storedVersion = localStorage.getItem("fiuat_client_version");
       if (storedVersion !== CURRENT_APP_VERSION) {
         localStorage.setItem("fiuat_client_version", CURRENT_APP_VERSION);
@@ -33,9 +37,9 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=86">
-  <!-- SheetJS para generación de archivos Excel (.xlsx) nativos -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="styles.css?v=87">
+  <!-- SheetJS 0.20.3 local en vendor/ (parcheada CVE-2023-30533 y CVE-2024-22363) -->
+  <script src="vendor/xlsx.full.min.js?v=87"></script>
 </head>
 <body>
 
@@ -821,13 +825,13 @@
   <!-- Contenedor de Notificaciones Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <!-- Supabase JS Client v2 (Nativo para navegador) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script src="math_engine.js?v=86"></script>
-  <script src="supabase_service.js?v=86"></script>
-  <script src="exporter.js?v=86"></script>
-  <script src="app.js?v=86"></script>
-  <script src="attendance_importer.js?v=86"></script>
-  <script src="admin_panel.js?v=86"></script>
+  <!-- Supabase JS Client v2.49.4 local en vendor/ -->
+  <script src="vendor/supabase.min.js?v=87"></script>
+  <script src="math_engine.js?v=87"></script>
+  <script src="supabase_service.js?v=87"></script>
+  <script src="exporter.js?v=87"></script>
+  <script src="app.js?v=87"></script>
+  <script src="attendance_importer.js?v=87"></script>
+  <script src="admin_panel.js?v=87"></script>
 </body>
 </html>

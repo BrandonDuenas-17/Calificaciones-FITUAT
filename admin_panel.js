@@ -643,7 +643,7 @@ Object.assign(App, {
     const dropdown = document.getElementById("teacherDropdown");
     if (dropdown) dropdown.classList.remove("open");
 
-    this._mustChangePasswordModal = !!mandatory;
+    this._mustChangePasswordModal = !!(mandatory || this.mustChangePassword);
 
     const cur = document.getElementById("changePassCurrent");
     const nw = document.getElementById("changePassNew");
@@ -726,6 +726,12 @@ Object.assign(App, {
     });
 
     this.closeChangePasswordModal(true);
+
+    if (this.currentUser && !this.isAdmin() && !this.isSupervising && (!this.data || !Array.isArray(this.data.courses) || this.data.courses.length === 0)) {
+      await this._hydrateAuthenticatedSession(this.currentUser, false);
+      this.render();
+    }
+
     this.showToast("¡Tu contraseña ha sido actualizada y cifrada con éxito en Supabase!");
   },
 

@@ -1,19 +1,20 @@
 // app.js - Lógica principal del Calificador estilo Notion con Base de Datos y Rollup
 
-// Variable interna sellada contra manipulaciones desde la consola de desarrollador (SEC-505)
-let _currentSessionUser = null;
-let _allowSessionWrite = false;
+const App = (() => {
+  // Variable interna sellada contra manipulaciones desde la consola de desarrollador (SEC-505 / SEC-2026-06)
+  let _currentSessionUser = null;
+  let _allowSessionWrite = false;
 
-function _setAuthenticatedUser(val) {
-  _allowSessionWrite = true;
-  try {
-    _currentSessionUser = val ? Object.freeze(JSON.parse(JSON.stringify(val))) : null;
-  } finally {
-    _allowSessionWrite = false;
+  function _setAuthenticatedUser(val) {
+    _allowSessionWrite = true;
+    try {
+      _currentSessionUser = val ? Object.freeze(JSON.parse(JSON.stringify(val))) : null;
+    } finally {
+      _allowSessionWrite = false;
+    }
   }
-}
 
-const App = {
+  const appObj = {
   teachers: [],
   get currentUser() {
     return _currentSessionUser;
@@ -52,7 +53,8 @@ const App = {
   supervisingTeacherId: null,
   supervisionEditMode: true,
   inactivityTimer: null,
-  inactivityTimeoutMs: 20 * 60 * 1000, // 20 minutos de inactividad
+  inactivityTimeoutMs: 20 * 60 * 1000, // 20 minutos de inactividad (docentes)
+  adminInactivityTimeoutMs: 30 * 60 * 1000, // 30 minutos de inactividad (Coordinación)
   attendanceActiveUnit: 1,
   attendanceMode: "sabana", // "sabana" (cuadrícula completa institucional), "diario" o "rapido"
   attendanceActiveSessionId: null,
@@ -86,24 +88,26 @@ const App = {
     return String(id || "").replace(/[^a-zA-Z0-9_-]/g, "_");
   },
 
+  _getActiveInactivityMs: function () {
+    return this.isAdmin() ? (this.adminInactivityTimeoutMs || 30 * 60 * 1000) : (this.inactivityTimeoutMs || 20 * 60 * 1000);
+  },
+
   startInactivityTimer: function () {
     this.stopInactivityTimer();
-    // Excluir al usuario maestro (Coordinación / Administrador) del auto-cierre por inactividad
-    if (!this.currentUser || this.isAdmin()) return;
+    if (!this.currentUser) return;
     this.inactivityTimer = setTimeout(() => {
       this.handleInactivityTimeout();
-    }, this.inactivityTimeoutMs);
+    }, this._getActiveInactivityMs());
   },
 
   resetInactivityTimer: function () {
-    // Si no hay usuario activo o es el usuario maestro, no aplicar temporizador
-    if (!this.currentUser || this.isAdmin()) return;
+    if (!this.currentUser) return;
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
     }
     this.inactivityTimer = setTimeout(() => {
       this.handleInactivityTimeout();
-    }, this.inactivityTimeoutMs);
+    }, this._getActiveInactivityMs());
   },
 
   stopInactivityTimer: function () {
@@ -114,17 +118,20 @@ const App = {
   },
 
   handleInactivityTimeout: async function () {
-    // Cerrar sesión únicamente para cuentas docentes ordinarias, nunca al usuario maestro
-    if (this.currentUser && !this.isAdmin()) {
-      try {
-        // Blindaje: Asentar de inmediato cualquier calificación pendiente antes de cerrar
-        await this.flushSave();
-      } catch (e) {
-        console.error("Error al guardar calificaciones antes del timeout:", e);
-      }
-      await this.logout();
-      alert("Tu sesión se ha cerrado automáticamente tras 20 minutos de inactividad.\n\n✅ Todas las calificaciones que capturaste se guardaron con éxito en la nube de Supabase.");
+    if (!this.currentUser) return;
+    const mins = Math.round(this._getActiveInactivityMs() / 60000);
+    const wasAdmin = this.isAdmin();
+    try {
+      await this.flushSave();
+    } catch (e) {
+      console.error("Error al guardar calificaciones antes del timeout:", e);
     }
+    await this.logout();
+    alert(
+      wasAdmin
+        ? `Tu sesión de Coordinación se ha cerrado automáticamente tras ${mins} minutos de inactividad por seguridad.`
+        : `Tu sesión se ha cerrado automáticamente tras ${mins} minutos de inactividad.\n\n✅ Todas las calificaciones que capturaste se guardaron con éxito en la nube de Supabase.`
+    );
   },
 
   init: async function () {
@@ -279,21 +286,22 @@ const App = {
     const base = (baseData && typeof baseData === "object") ? baseData : null;
 
     // 1. Fusionar Directorio de Alumnos (students)
-    const baseStudentsMap = {};
-    ((base && base.students) || []).forEach(s => { if (s && s.matricula) baseStudentsMap[s.matricula] = s; });
-    const localStudentsMap = {};
-    (localData.students || []).forEach(s => { if (s && s.matricula) localStudentsMap[s.matricula] = s; });
+    const isSafeKey = (k) => k !== "__proto__" && k !== "constructor" && k !== "prototype";
+    const baseStudentsMap = Object.create(null);
+    ((base && base.students) || []).forEach(s => { if (s && s.matricula && isSafeKey(s.matricula)) baseStudentsMap[s.matricula] = s; });
+    const localStudentsMap = Object.create(null);
+    (localData.students || []).forEach(s => { if (s && s.matricula && isSafeKey(s.matricula)) localStudentsMap[s.matricula] = s; });
 
-    const mergedStudentsMap = {};
+    const mergedStudentsMap = Object.create(null);
     (merged.students || []).forEach(s => {
-      if (!s || !s.matricula) return;
+      if (!s || !s.matricula || !isSafeKey(s.matricula)) return;
       // Si fue eliminado explícitamente en local (existía en base y ya no está en local), omitirlo
       if (base && baseStudentsMap[s.matricula] && !localStudentsMap[s.matricula]) return;
       mergedStudentsMap[s.matricula] = s;
     });
 
     (localData.students || []).forEach(localS => {
-      if (!localS || !localS.matricula) return;
+      if (!localS || !localS.matricula || !isSafeKey(localS.matricula)) return;
       const baseS = baseStudentsMap[localS.matricula];
       if (!baseS || !eq(localS, baseS) || !mergedStudentsMap[localS.matricula]) {
         mergedStudentsMap[localS.matricula] = clone(localS);
@@ -302,10 +310,10 @@ const App = {
     merged.students = Object.values(mergedStudentsMap);
 
     // 2. Fusionar Materias / Cursos (courses)
-    const baseCoursesMap = {};
-    ((base && base.courses) || []).forEach(c => { if (c && c.id) baseCoursesMap[c.id] = c; });
-    const localCoursesMap = {};
-    (localData.courses || []).forEach(c => { if (c && c.id) localCoursesMap[c.id] = c; });
+    const baseCoursesMap = Object.create(null);
+    ((base && base.courses) || []).forEach(c => { if (c && c.id && isSafeKey(c.id)) baseCoursesMap[c.id] = c; });
+    const localCoursesMap = Object.create(null);
+    (localData.courses || []).forEach(c => { if (c && c.id && isSafeKey(c.id)) localCoursesMap[c.id] = c; });
 
     const mergedCourses = [];
     const seenCourseIds = new Set();
@@ -505,6 +513,17 @@ const App = {
       this.activeTab = "admin_dashboard";
       const summary = await SupabaseService.fetchAdminTeachersSummary();
       this.teachers = Array.isArray(summary) ? summary.map(t => this.sanitizeTeacher(t)) : [cleanTeacher];
+    } else if (this.mustChangePassword) {
+      // Bloqueo SEC-2026-02: No descargar datos académicos mientras conserve la contraseña por defecto ('123')
+      const emptyData = { courses: [], students: [] };
+      const pendingTeacher = Object.assign({}, cleanTeacher, { data: emptyData });
+      _setAuthenticatedUser(pendingTeacher);
+      this.teachers = [pendingTeacher];
+      this.data = emptyData;
+      this._lastSavedPayloadJson = JSON.stringify(emptyData);
+      this._hasUnsavedChanges = false;
+      this.activeCourseId = "";
+      this.activeTab = "gradebook";
     } else {
       const fetched = await SupabaseService.fetchTeacherData(cleanTeacher.id);
       let teacherData = fetched ? fetched.data : null;
@@ -515,12 +534,13 @@ const App = {
         const bufStr = sessionStorage.getItem("fiuat_active_grades_buffer_" + cleanTeacher.id);
         if (bufStr) {
           const bufObj = JSON.parse(bufStr);
-          if (bufObj && bufObj.data) {
+          const safeBufData = (bufObj && bufObj.data) ? this.sanitizeBackupPayload(bufObj.data) : null;
+          if (safeBufData) {
             if (!teacherData) {
-              teacherData = bufObj.data;
-            } else if (bufObj.dirty && JSON.stringify(bufObj.data) !== JSON.stringify(teacherData)) {
+              teacherData = safeBufData;
+            } else if (bufObj.dirty && JSON.stringify(safeBufData) !== JSON.stringify(teacherData)) {
               // Preservar calificaciones capturadas durante un microcorte de Wi-Fi antes de recargar
-              teacherData = this.mergeTeacherData(null, bufObj.data, teacherData);
+              teacherData = this.mergeTeacherData(null, safeBufData, teacherData);
               hasDirtyLocalBuffer = true;
             }
           }
@@ -1053,9 +1073,11 @@ const App = {
   },
 
   getStudentsMap: function () {
-    const map = {};
-    (this.data.students || []).forEach(s => {
-      map[s.matricula] = s;
+    const map = Object.create(null);
+    ((this.data && this.data.students) || []).forEach(s => {
+      if (s && s.matricula !== undefined && s.matricula !== null) {
+        map[s.matricula] = s;
+      }
     });
     return map;
   },
@@ -1409,7 +1431,7 @@ const App = {
       this.renderEmptyGradebook(container);
       return;
     }
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     const studentsMap = this.getStudentsMap();
     const stats = this.calculateCourseStats(course);
     const maxFirmasConfig = course.firmasMaxConfig || {};
@@ -1699,10 +1721,11 @@ const App = {
     const selectedSem = this.getSelectedSemester();
     const semesterCourses = this.getCoursesForSelectedSemester();
 
-    const coursesBySubject = {};
+    const coursesBySubject = Object.create(null);
     semesterCourses.forEach(c => {
-      if (!coursesBySubject[c.nombre]) coursesBySubject[c.nombre] = [];
-      coursesBySubject[c.nombre].push(c);
+      const subjKey = String(c.nombre || "Materia");
+      if (!coursesBySubject[subjKey]) coursesBySubject[subjKey] = [];
+      coursesBySubject[subjKey].push(c);
     });
 
     let selectHtml = "";
@@ -2183,11 +2206,13 @@ const App = {
     }
 
     const normPeriodo = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
-    const calCfg = this.UAT_CALENDAR_2026[normPeriodo] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+    const calCfg = Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normPeriodo)
+      ? this.UAT_CALENDAR_2026[normPeriodo]
+      : this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
 
     const start = new Date(calCfg.inicioClases + 'T12:00:00');
     const end = new Date(calCfg.finClases + 'T12:00:00');
-    const holidayMap = {};
+    const holidayMap = Object.create(null);
     (calCfg.diasInhabiles || []).forEach(h => {
       holidayMap[h.fecha] = h.motivo;
     });
@@ -2210,10 +2235,10 @@ const App = {
 
     if (validClassDays.length === 0) return false;
 
-    const numUnits = Math.max(1, Number(course.unidadesCount) || 3);
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
 
     // Preservar marcas existentes por fecha para migrar al regenerar sesiones (A7)
-    const oldSessionsByDate = {};
+    const oldSessionsByDate = Object.create(null);
     (course.attendanceSessions || []).forEach(s => {
       if (s && s.fecha && s.id) {
         if (!oldSessionsByDate[s.fecha]) oldSessionsByDate[s.fecha] = [];
@@ -2359,7 +2384,9 @@ const App = {
     if (!this._canEditAttendanceUnit(course, this.attendanceActiveUnit)) return;
 
     const normPeriodo = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
-    const calCfg = this.UAT_CALENDAR_2026[normPeriodo] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+    const calCfg = Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normPeriodo)
+      ? this.UAT_CALENDAR_2026[normPeriodo]
+      : this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
 
     if (confirmOverwrite && course.attendanceSessions && course.attendanceSessions.length > 0) {
       const msg = `¿Deseas sincronizar y cargar las fechas oficiales del calendario UAT (${normPeriodo})?\n\n` +
@@ -2387,7 +2414,7 @@ const App = {
     if (!course || !Array.isArray(course.attendanceSessions) || course.attendanceSessions.length <= 1) return;
 
     const records = course.records || [];
-    const dateMap = {};
+    const dateMap = Object.create(null);
 
     course.attendanceSessions.forEach(s => {
       let f = s.fecha;
@@ -2467,7 +2494,9 @@ const App = {
 
     const course = this.getActiveCourse();
     const normPeriodo = this.normalizePeriodo(course ? course.periodo : this.getSelectedSemester());
-    const calCfg = this.UAT_CALENDAR_2026[normPeriodo] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+    const calCfg = Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normPeriodo)
+      ? this.UAT_CALENDAR_2026[normPeriodo]
+      : this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
 
     const subEl = document.getElementById("officialCalModalSub");
     if (subEl) {
@@ -3334,7 +3363,7 @@ const App = {
       return;
     }
 
-    const numUnits = Number(course.unidadesCount) || 3;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
 
     // Limpieza inicial: Quitar todas las 'P' pre-llenadas por defecto para dejar los recuadros en blanco
     if (!course._attendanceBlankCleared) {
@@ -3399,10 +3428,11 @@ const App = {
     const selectedSem = this.getSelectedSemester();
     const semesterCourses = this.getCoursesForSelectedSemester();
 
-    const coursesBySubject = {};
+    const coursesBySubject = Object.create(null);
     semesterCourses.forEach(c => {
-      if (!coursesBySubject[c.nombre]) coursesBySubject[c.nombre] = [];
-      coursesBySubject[c.nombre].push(c);
+      const subjKey = String(c.nombre || "Materia");
+      if (!coursesBySubject[subjKey]) coursesBySubject[subjKey] = [];
+      coursesBySubject[subjKey].push(c);
     });
 
     let selectHtml = "";
@@ -3482,7 +3512,9 @@ const App = {
       } else {
         // Configuración de hitos para remarcado
         const normPeriodoForHeaders = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
-        const calHdrCfg = this.UAT_CALENDAR_2026[normPeriodoForHeaders] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+        const calHdrCfg = Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normPeriodoForHeaders)
+          ? this.UAT_CALENDAR_2026[normPeriodoForHeaders]
+          : this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
 
         // Encabezados de Columna de Fecha
         let dateColumnsHeaderHtml = "";
@@ -3885,7 +3917,7 @@ const App = {
     } else {
       // MODO 3: VACIADO RÁPIDO (PAPEL)
       const totalClasesMap = course.asistenciaTotalClasses || {};
-      const totalClases = totalClasesMap[uKey] || 10;
+      const totalClases = Math.max(1, Math.min(365, Number(totalClasesMap[uKey]) || 10));
 
       let quickRowsHtml = "";
       records.forEach((rec, recIdx) => {
@@ -3922,7 +3954,7 @@ const App = {
             <td class="col-matricula" style="width: 130px; font-weight: 600;">${this.escapeHtml(rec.matricula)}</td>
             <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
             <td style="width: 100px; text-align: center;">
-              <input type="number" min="0" max="${totalClases}" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
+              <input type="number" min="0" max="${this.safeNumVal(totalClases)}" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
                 value="${this.safeNumVal(initAsistDays)}" placeholder="-" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
             <td style="width: 90px; text-align: center;">
@@ -4070,7 +4102,9 @@ const App = {
         <!-- Tira Oficial UAT 2026: Días de Clase, Pago de Ficha de Inscripción y Altas y Bajas -->
         ${(() => {
         const normSem = this.normalizePeriodo(course.periodo || this.getSelectedSemester());
-        const calInfo = this.UAT_CALENDAR_2026[normSem] || this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
+        const calInfo = Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normSem)
+          ? this.UAT_CALENDAR_2026[normSem]
+          : this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"];
         const totalSessionsInCourse = (course.attendanceSessions || []).length;
         return `
             <div class="uat-calendar-strip">
@@ -4165,7 +4199,7 @@ const App = {
 
       const calcs = this.calculateStudentGrades(rec, course);
       const policy = MathEngine.getAttendancePolicy(course);
-      const numUnits = Number(course.unidadesCount) || 5;
+      const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
       const maxF = course.firmasMaxConfig || {};
       const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
 
@@ -4179,7 +4213,7 @@ const App = {
           unidad: u,
           grade: calcs.evalU[u],
           firmas: rec.firmas ? rec.firmas[uKey] : null,
-          maxFirmas: maxF[uKey] || 10,
+          maxFirmas: Number(maxF[uKey]) || 10,
           examen: rec.examenes ? rec.examenes[uKey] : null,
           asistenciaPct: rec.asistencia ? rec.asistencia[uKey] : null,
           participacion: rec.participacion ? rec.participacion[uKey] : null,
@@ -4205,7 +4239,7 @@ const App = {
         if (st === "F" || st === "R" || st === "J") {
           incidents.push({
             fecha: sess.fecha || "",
-            unidad: sess.unidad || 1,
+            unidad: Number(sess.unidad) || 1,
             tema: sess.tema || "",
             status: st
           });
@@ -4293,7 +4327,7 @@ const App = {
   renderDirectory: function (container) {
     const students = this.data.students || [];
     const courses = (this.data && Array.isArray(this.data.courses)) ? this.data.courses : [];
-    const courseCountByMat = {};
+    const courseCountByMat = Object.create(null);
     courses.forEach(c => {
       const seenInCourse = new Set();
       (c.records || []).forEach(r => {
@@ -4591,7 +4625,7 @@ const App = {
             <div class="dir-unit-box ${u.isSd ? 'is-sd' : ''}">
               <div class="dir-unit-label">U${u.unidad}</div>
               <div class="dir-unit-val ${toneClass}">${this.escapeHtml(valText)}</div>
-              <div class="dir-unit-meta">F: ${this.escapeHtml(fVal)}/${u.maxFirmas} · Ex: ${this.escapeHtml(eVal)}</div>
+              <div class="dir-unit-meta">F: ${this.escapeHtml(fVal)}/${this.escapeHtml(u.maxFirmas)} · Ex: ${this.escapeHtml(eVal)}</div>
               ${showAsist ? `<div class="dir-unit-asist ${u.isAsistPerdida ? 'is-loss' : ''}">${this.escapeHtml(asistText)}</div>` : ''}
             </div>
           `;
@@ -4628,7 +4662,7 @@ const App = {
             <div class="dir-incident-row">
               <span class="dir-inc-badge status-${this.escapeHtml(inc.status)}">${this.escapeHtml(inc.status)}</span>
               <span class="dir-inc-date">${this.escapeHtml(inc.fecha || "Sin fecha")}</span>
-              <span class="dir-inc-unit">U${inc.unidad}${inc.tema ? ` · ${this.escapeHtml(inc.tema)}` : ""}</span>
+              <span class="dir-inc-unit">U${this.escapeHtml(inc.unidad)}${inc.tema ? ` · ${this.escapeHtml(inc.tema)}` : ""}</span>
               <span class="dir-inc-label">${this.escapeHtml(statusNames[inc.status] || inc.status)}</span>
             </div>
           `).join("");
@@ -4853,7 +4887,7 @@ const App = {
     }
     const maxF = course.firmasMaxConfig || { u1: 6, u2: 14, u3: 17, u4: 23, u5: 10 };
 
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     const unitIndices = Array.from({ length: numUnits }, (_, i) => i + 1);
     const unitListStr = unitIndices.map(u => `U${u}`).join(', ');
     const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
@@ -4887,7 +4921,7 @@ const App = {
           ${unitIndices.map(u => `
             <div>
               <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Unidad ${u}</label>
-              <input type="number" min="1" max="100" class="form-control" value="${maxF[`u${u}`] || 10}" 
+              <input type="number" min="1" max="100" class="form-control" value="${this.safeNumVal(maxF[`u${u}`] || 10)}" 
                 onchange="App.updateMaxFirmasConfig('u${u}', this.value)" />
             </div>
           `).join('')}
@@ -5202,7 +5236,7 @@ const App = {
     }
 
     // 3. Actualizar los números y anillos de Evaluación calculada U1 a Un
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     for (let u = 1; u <= numUnits; u++) {
       const uK = `u${u}`;
       const valEl = document.getElementById(`val-eval-${recIdx}-${uK}`);
@@ -5278,7 +5312,7 @@ const App = {
     const course = this.getActiveCourse();
     const stats = this.calculateCourseStats(course);
     const maxFirmasConfig = course.firmasMaxConfig || {};
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
 
     const avgFinalEl = document.getElementById('stat-avg-final');
     if (avgFinalEl) avgFinalEl.textContent = stats.avgFinal;
@@ -5656,7 +5690,7 @@ const App = {
     if (!bodyEl) return;
 
     // Generar desglose de unidades U1 a Un
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     const weights = course.gradingWeights || { firmas: 50, examen: 50, asistencia: 0, participacion: 0 };
     const showAsist = Number(weights.asistencia) > 0;
     const showPart = Number(weights.participacion) > 0;
@@ -5665,7 +5699,7 @@ const App = {
     for (let u = 1; u <= numUnits; u++) {
       const uKey = `u${u}`;
       const isLocked = !!(course.lockedUnits && course.lockedUnits[uKey]);
-      const maxF = maxFirmasConfig[uKey] || 10;
+      const maxF = Number(maxFirmasConfig[uKey]) || 10;
       const fVal = rec.firmas ? (rec.firmas[uKey] ?? "") : "";
       const eVal = rec.examenes ? (rec.examenes[uKey] ?? "") : "";
       const aVal = rec.asistencia ? (rec.asistencia[uKey] ?? "") : "";
@@ -5700,7 +5734,7 @@ const App = {
           </div>
           <div class="student-mobile-inputs-grid">
             <div class="student-mobile-input-field">
-              <label>Firmas (Meta: ${maxF})</label>
+              <label>Firmas (Meta: ${this.escapeHtml(maxF)})</label>
               <input type="number" inputmode="numeric" min="0" max="99" class="mobile-grade-input ${isLocked ? 'cell-locked' : ''}" 
                 value="${this.safeNumVal(fVal)}" placeholder="0"
                 ${isLocked || (this.isSupervising && !this.supervisionEditMode) ? 'readonly' : ''}
@@ -5917,7 +5951,7 @@ const App = {
     const estatus = hasEvals ? (calcs.evalFinal >= 70 ? "APROBADO" : "NO APROBADO") : "SIN EVALUAR";
     const statusClass = hasEvals ? (calcs.evalFinal >= 70 ? 'status-aprobado' : 'status-reprobado') : 'status-pending';
     const finalPtsText = hasEvals ? `${calcs.evalFinal} PTS` : 'PENDIENTE';
-    const lookupUnits = Number(course.unidadesCount) || 5;
+    const lookupUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     const lookupUnitIndices = Array.from({ length: lookupUnits }, (_, i) => i + 1);
 
     resultDiv.innerHTML = `
@@ -5940,24 +5974,24 @@ const App = {
       const isAsistPerdida = !!(calcs.asistenciaPerdidaU && calcs.asistenciaPerdidaU[u]);
       const evColor = isSd ? 'var(--color-red)' : (hasEv ? (ev >= 70 ? 'var(--color-green)' : (ev >= 60 ? 'var(--color-orange)' : 'var(--color-red)')) : 'var(--text-tertiary)');
       const evDisplay = isSd ? (hasEv ? (calcs.esReprobarCero ? 'SD (0)' : `SD (${ev})`) : 'SD') : (hasEv ? ev : '-');
-      const fVal = (rec.firmas && rec.firmas[`u${u}`] !== null && rec.firmas[`u${u}`] !== undefined && rec.firmas[`u${u}`] !== "") ? rec.firmas[`u${u}`] : '-';
-      const eVal = (rec.examenes && rec.examenes[`u${u}`] !== null && rec.examenes[`u${u}`] !== undefined && rec.examenes[`u${u}`] !== "") ? rec.examenes[`u${u}`] : '-';
-      const aVal = (rec.asistencia && rec.asistencia[`u${u}`] !== null && rec.asistencia[`u${u}`] !== undefined && rec.asistencia[`u${u}`] !== "") ? `${rec.asistencia[`u${u}`]}%` : '-';
+      const fVal = (rec.firmas && rec.firmas[`u${u}`] !== null && rec.firmas[`u${u}`] !== undefined && rec.firmas[`u${u}`] !== "") ? this.safeNumVal(rec.firmas[`u${u}`]) : '-';
+      const eVal = (rec.examenes && rec.examenes[`u${u}`] !== null && rec.examenes[`u${u}`] !== undefined && rec.examenes[`u${u}`] !== "") ? this.safeNumVal(rec.examenes[`u${u}`]) : '-';
+      const aVal = (rec.asistencia && rec.asistencia[`u${u}`] !== null && rec.asistencia[`u${u}`] !== undefined && rec.asistencia[`u${u}`] !== "") ? `${this.safeNumVal(rec.asistencia[`u${u}`])}%` : '-';
       const showAsistInfo = Number(course.gradingWeights?.asistencia || 0) > 0 || isAsistPerdida;
       return `
               <div>
                 <div style="font-size: 10.5px; color: var(--text-tertiary);">U${u}</div>
-                <div style="font-size: 14px; font-weight: bold; color: ${evColor};">${evDisplay}</div>
-                <div style="font-size: 10px; color: var(--text-secondary);">${fVal} f / ${eVal} ex</div>
-                ${showAsistInfo ? `<div style="font-size: 9.5px; color: ${isAsistPerdida ? 'var(--color-red)' : 'var(--text-tertiary)'};">${isAsistPerdida ? '⚠️ 0 pts asist' : `Asist: ${aVal}`}</div>` : ''}
+                <div style="font-size: 14px; font-weight: bold; color: ${evColor};">${this.escapeHtml(evDisplay)}</div>
+                <div style="font-size: 10px; color: var(--text-secondary);">${this.escapeHtml(fVal || '-')} f / ${this.escapeHtml(eVal || '-')} ex</div>
+                ${showAsistInfo ? `<div style="font-size: 9.5px; color: ${isAsistPerdida ? 'var(--color-red)' : 'var(--text-tertiary)'};">${isAsistPerdida ? '⚠️ 0 pts asist' : `Asist: ${this.escapeHtml(aVal || '-')}`}</div>` : ''}
               </div>
             `;
     }).join('')}
         </div>
 
         <div style="font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between;">
-          <span>Proyecto Final: <b>${rec.proyecto !== null && rec.proyecto !== undefined && rec.proyecto !== "" ? rec.proyecto : '-'}</b></span>
-          <span>Puntos Extra: <b>+${(rec.puntosExtra || 0) * 5} pts (${rec.puntosExtra || 0})</b></span>
+          <span>Proyecto Final: <b>${(rec.proyecto !== null && rec.proyecto !== undefined && rec.proyecto !== "") ? this.escapeHtml(this.safeNumVal(rec.proyecto) || '-') : '-'}</b></span>
+          <span>Puntos Extra: <b>+${(Number(rec.puntosExtra) || 0) * 5} pts (${Number(rec.puntosExtra) || 0})</b></span>
         </div>
       </div>
     `;
@@ -6049,14 +6083,24 @@ const App = {
       return null;
     }
 
-    const cloneObj = (obj, fallback = {}) => (obj && typeof obj === 'object' && !Array.isArray(obj))
-      ? JSON.parse(JSON.stringify(obj))
-      : fallback;
+    const isSafeKey = (k) => k !== "__proto__" && k !== "constructor" && k !== "prototype";
+
+    const cloneObj = (obj, fallback = {}) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return fallback;
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        if (!isSafeKey(k)) return;
+        const v = obj[k];
+        if (v !== undefined) out[k] = JSON.parse(JSON.stringify(v));
+      });
+      return out;
+    };
 
     const cleanNumMap = (obj, fallback = {}) => {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return fallback;
       const out = {};
       Object.keys(obj).forEach(k => {
+        if (!isSafeKey(k)) return;
         const v = obj[k];
         if (v === null || v === undefined || v === '') {
           out[k] = null;
@@ -6068,13 +6112,30 @@ const App = {
       return out;
     };
 
+    const cleanUnitDates = (obj) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return undefined;
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        if (!isSafeKey(k) || !/^u\d{1,2}$/.test(k)) return;
+        const entry = obj[k];
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          const ini = typeof entry.inicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.inicio.trim()) ? entry.inicio.trim() : '';
+          const fin = typeof entry.fin === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.fin.trim()) ? entry.fin.trim() : '';
+          out[k] = { inicio: ini, fin: fin };
+        }
+      });
+      return out;
+    };
+
     const cleanAttendanceDays = (obj) => {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
       const out = {};
       Object.keys(obj).forEach(k => {
+        if (!isSafeKey(k)) return;
         const mark = String(obj[k] || '').trim().toUpperCase();
         if (mark === 'P' || mark === 'F' || mark === 'R' || mark === 'J') {
-          out[this.sanitizeSessionId(k)] = mark;
+          const cleanId = this.sanitizeSessionId(k);
+          if (isSafeKey(cleanId)) out[cleanId] = mark;
         }
       });
       return out;
@@ -6084,9 +6145,11 @@ const App = {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
       const out = {};
       Object.keys(obj).forEach(k => {
+        if (!isSafeKey(k)) return;
         const n = Number(obj[k]);
         if (Number.isFinite(n) && n >= 0) {
-          out[this.sanitizeSessionId(k)] = n;
+          const cleanId = this.sanitizeSessionId(k);
+          if (isSafeKey(cleanId)) out[cleanId] = n;
         }
       });
       return out;
@@ -6104,14 +6167,14 @@ const App = {
       grupo: String(c.grupo || 'Grupo A').trim(),
       periodo: String(c.periodo || '2026 - 3 OTOÑO').trim(),
       aula: c.aula ? String(c.aula).trim() : undefined,
-      unidadesCount: Number(c.unidadesCount) || 5,
+      unidadesCount: MathEngine.clampUnitsCount(c.unidadesCount),
       lockedUnits: cloneObj(c.lockedUnits, {}),
       firmasMaxConfig: cleanNumMap(c.firmasMaxConfig, { u1: 10, u2: 10, u3: 10, u4: 10, u5: 10 }),
       participacionMaxConfig: cleanNumMap(c.participacionMaxConfig, { u1: 5, u2: 5, u3: 5, u4: 5, u5: 5 }),
-      gradingWeights: c.gradingWeights && typeof c.gradingWeights === 'object' ? cloneObj(c.gradingWeights) : undefined,
+      gradingWeights: c.gradingWeights && typeof c.gradingWeights === 'object' ? cleanNumMap(c.gradingWeights) : undefined,
       asistenciaConfig: c.asistenciaConfig && typeof c.asistenciaConfig === 'object' ? cloneObj(c.asistenciaConfig) : undefined,
-      asistenciaTotalClasses: c.asistenciaTotalClasses && typeof c.asistenciaTotalClasses === 'object' ? cloneObj(c.asistenciaTotalClasses) : undefined,
-      unitDates: c.unitDates && typeof c.unitDates === 'object' ? cloneObj(c.unitDates) : undefined,
+      asistenciaTotalClasses: c.asistenciaTotalClasses && typeof c.asistenciaTotalClasses === 'object' ? cleanNumMap(c.asistenciaTotalClasses, {}) : undefined,
+      unitDates: cleanUnitDates(c.unitDates),
       attendanceSessions: Array.isArray(c.attendanceSessions)
         ? c.attendanceSessions.filter(s => s && typeof s === 'object').map(s => ({
           id: this.sanitizeSessionId(s.id || ('sess_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5))),
@@ -6153,6 +6216,11 @@ const App = {
     }
     const file = fileInput.files[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert("El archivo de respaldo supera el límite permitido de 5 MB.");
+      fileInput.value = "";
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -6338,7 +6406,7 @@ const App = {
     if (inputGrupo) inputGrupo.value = course.grupo || "Grupo A";
     if (inputPeriodo) inputPeriodo.value = course.periodo || this.getSelectedSemester() || "2026 - 3 OTOÑO";
 
-    this._tempManageUnitsCount = Number(course.unidadesCount) || 5;
+    this._tempManageUnitsCount = MathEngine.clampUnitsCount(course.unidadesCount);
     this._tempManageMaxFirmas = { ...(course.firmasMaxConfig || {}) };
     this._tempManageMaxPart = { ...(course.participacionMaxConfig || {}) };
     this._tempManageUnitDates = JSON.parse(JSON.stringify(course.unitDates || {}));
@@ -6592,7 +6660,7 @@ const App = {
         html += `
           <div>
             <label style="font-size: 11px; font-weight: 700; color: var(--uat-orange); display: block; text-align: center; margin-bottom: 4px;">U${u}</label>
-            <input type="number" min="1" max="100" id="manageModalMaxF_u${u}" class="form-control" style="text-align: center; font-weight: 700; font-size: 14px;" value="${val}"
+            <input type="number" min="1" max="100" id="manageModalMaxF_u${u}" class="form-control" style="text-align: center; font-weight: 700; font-size: 14px;" value="${this.safeNumVal(val)}"
               oninput="App._syncManageModalInputFirmas('${uKey}', this.value)" />
           </div>
         `;
@@ -6611,7 +6679,7 @@ const App = {
         htmlP += `
           <div>
             <label style="font-size: 11px; font-weight: 700; color: var(--uat-orange); display: block; text-align: center; margin-bottom: 4px;">U${u}</label>
-            <input type="number" min="1" max="100" id="manageModalMaxP_u${u}" class="form-control" style="text-align: center; font-weight: 700; font-size: 14px;" value="${valP}"
+            <input type="number" min="1" max="100" id="manageModalMaxP_u${u}" class="form-control" style="text-align: center; font-weight: 700; font-size: 14px;" value="${this.safeNumVal(valP)}"
               oninput="App._syncManageModalInputPart('${uKey}', this.value)" />
           </div>
         `;
@@ -6658,12 +6726,12 @@ const App = {
           <div class="unit-date-inputs" style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; justify-content: flex-end; flex-wrap: wrap; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
               <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Del:</span>
-              <input type="date" value="${uDate.inicio || ''}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
+              <input type="date" value="${this.escapeHtml(uDate.inicio || '')}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'inicio', this.value)" />
             </div>
             <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
               <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Al:</span>
-              <input type="date" value="${uDate.fin || ''}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
+              <input type="date" value="${this.escapeHtml(uDate.fin || '')}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'fin', this.value)" />
             </div>
           </div>
@@ -6683,7 +6751,9 @@ const App = {
     const course = this.getActiveCourse();
     const periodo = (course && course.periodo) || this.getSelectedSemester() || "2026 - 3 OTOÑO";
     const normPeriodo = this.normalizePeriodo(periodo);
-    const calCfg = (this.UAT_CALENDAR_2026 && this.UAT_CALENDAR_2026[normPeriodo]) || (this.UAT_CALENDAR_2026 && this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"]);
+    const calCfg = (this.UAT_CALENDAR_2026 && Object.prototype.hasOwnProperty.call(this.UAT_CALENDAR_2026, normPeriodo))
+      ? this.UAT_CALENDAR_2026[normPeriodo]
+      : (this.UAT_CALENDAR_2026 && this.UAT_CALENDAR_2026["2026 - 3 OTOÑO"]);
 
     if (!calCfg || !calCfg.inicioClases || !calCfg.finClases) {
       this.showToast("No se encontró configuración de calendario para este periodo.", "warning");
@@ -6692,7 +6762,7 @@ const App = {
 
     const start = new Date(calCfg.inicioClases + 'T12:00:00');
     const end = new Date(calCfg.finClases + 'T12:00:00');
-    const holidayMap = {};
+    const holidayMap = Object.create(null);
     (calCfg.diasInhabiles || []).forEach(h => { holidayMap[h.fecha] = true; });
 
     const validDays = [];
@@ -6711,7 +6781,7 @@ const App = {
 
     if (validDays.length === 0) return;
 
-    const numUnits = this._tempManageUnitsCount || (course && Number(course.unidadesCount)) || 5;
+    const numUnits = MathEngine.clampUnitsCount(this._tempManageUnitsCount || (course && course.unidadesCount));
     const baseCount = Math.floor(validDays.length / numUnits);
     const remainder = validDays.length % numUnits;
 
@@ -7284,21 +7354,19 @@ const App = {
     restoreBtn();
     if (res && res.reason === "locked") {
       this.showLoginError(`Acceso temporalmente bloqueado por múltiples intentos fallidos. Intenta de nuevo en ${res.retryAfter || 60} segundos.`);
-    } else if (res && res.reason === "wrong_password") {
-      const rem = res.retryAfter > 0 ? ` Intentos restantes antes del bloqueo: ${res.retryAfter}.` : "";
-      this.showLoginError(`Contraseña incorrecta.${rem}`);
     } else if (res && res.reason === "schema_pending") {
       this.showLoginError(res.message || "Actualización de seguridad pendiente en Supabase.");
     } else if (res && res.reason === "connection_error") {
       this.showLoginError("No se pudo conectar con Supabase. Verifica tu conexión o el estado del proyecto.");
     } else {
-      this.showLoginError("No se encontró ningún usuario o correo institucional registrado.");
+      this.showLoginError("Usuario o contraseña incorrectos.");
     }
   },
 
   logout: async function () {
     this.stopInactivityTimer();
     this.stopAutoRetrySave();
+    const wasSupervising = !!this.isSupervising;
     const leavingTeacherId = this.getWorkingTeacherId();
     try {
       await this.flushSave();
@@ -7322,10 +7390,17 @@ const App = {
     this.mustChangePassword = false;
     this._mustChangePasswordModal = false;
     this.closeChangePasswordModal(true);
-    // Si el guardado final se completó, limpiar buffer local; si no había Wi-Fi, conservarlo para auto-recuperación al volver a entrar
-    if (leavingTeacherId && !stillDirty) {
-      try { sessionStorage.removeItem("fiuat_active_grades_buffer_" + leavingTeacherId); } catch (e) { }
-    }
+    // Limpiar todos los búferes de PII de sessionStorage (solo conservar el propio si falló el guardado sin Wi-Fi)
+    try {
+      const keepKey = (!wasSupervising && leavingTeacherId && stillDirty)
+        ? ("fiuat_active_grades_buffer_" + leavingTeacherId)
+        : null;
+      Object.keys(sessionStorage).forEach(k => {
+        if (k.startsWith("fiuat_active_grades_buffer_") && k !== keepKey) {
+          sessionStorage.removeItem(k);
+        }
+      });
+    } catch (e) { }
     this.closeTeacherAccountModal();
     const banner = document.getElementById("supervisionBannerContainer");
     if (banner) banner.innerHTML = "";
@@ -7457,8 +7532,15 @@ const App = {
   },
 
   exitSupervision: async function () {
+    const prevSupId = this.supervisingTeacherId;
+    try {
+      await this.flushSave();
+    } catch (e) { }
     if (typeof SupabaseService !== "undefined" && SupabaseService.stopListening) {
       SupabaseService.stopListening();
+    }
+    if (prevSupId) {
+      try { sessionStorage.removeItem("fiuat_active_grades_buffer_" + prevSupId); } catch (e) { }
     }
     this.isSupervising = false;
     this.supervisingTeacherId = null;
@@ -7594,9 +7676,25 @@ const App = {
       App.fitGradebookTableHeight();
     });
   }
-};
+  };
+
+  Object.defineProperty(appObj, "currentUser", {
+    configurable: false
+  });
+  Object.defineProperty(appObj, "isAdmin", {
+    value: function () {
+      return !!(_currentSessionUser && _currentSessionUser.role === 'admin' && Object.isFrozen(_currentSessionUser));
+    },
+    writable: false,
+    configurable: false,
+    enumerable: true
+  });
+
+  return appObj;
+})();
 
 if (typeof window !== "undefined") {
+  window.App = App;
   window.addEventListener("DOMContentLoaded", () => {
     App.init();
   });

@@ -33,9 +33,12 @@ create table if not exists public.teacher_sessions (
   token text primary key,
   teacher_id text not null references public.teachers(id) on delete cascade,
   role text not null,
+  must_change_password boolean not null default false,
   expires_at timestamp with time zone not null,
   created_at timestamp with time zone default timezone('utc'::text, now())
 );
+
+alter table public.teacher_sessions add column if not exists must_change_password boolean not null default false;
 
 create index if not exists idx_teacher_sessions_teacher_id on public.teacher_sessions(teacher_id);
 create index if not exists idx_teacher_sessions_expires_at on public.teacher_sessions(expires_at);
@@ -127,11 +130,13 @@ declare
   v_is_master boolean := false;
   v_token text;
   v_lock_key text;
+  v_unknown_key text;
   v_new_attempts integer;
+  v_must_change boolean := false;
   v_now timestamptz := timezone('utc'::text, now());
 begin
   if v_term = '' or v_pass = '' then
-    return query select false, 'invalid_input'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+    return query select false, 'invalid_credentials'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
     return;
   end if;
 
@@ -156,7 +161,35 @@ begin
   end if;
 
   if not found then
-    return query select false, 'user_not_found'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+    -- Anti-enumeración + rate-limit también sobre identificadores inexistentes (SEC-2026-09)
+    v_unknown_key := 'unknown:' || v_term;
+    select failed_count, locked_until into v_attempt
+    from public.login_attempts
+    where identifier = v_unknown_key;
+
+    if found and v_attempt.locked_until is not null and v_attempt.locked_until > v_now then
+      return query select
+        false,
+        'locked'::text,
+        ceil(extract(epoch from (v_attempt.locked_until - v_now)))::integer,
+        null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+      return;
+    end if;
+
+    v_new_attempts := coalesce(v_attempt.failed_count, 0) + 1;
+    if v_new_attempts >= 5 then
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_unknown_key, 0, v_now + interval '60 seconds')
+      on conflict (identifier) do update
+        set failed_count = 0, locked_until = v_now + interval '60 seconds';
+      return query select false, 'locked'::text, 60, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+    else
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_unknown_key, v_new_attempts, null)
+      on conflict (identifier) do update
+        set failed_count = v_new_attempts, locked_until = null;
+      return query select false, 'invalid_credentials'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+    end if;
     return;
   end if;
 
@@ -214,25 +247,26 @@ begin
       values (v_lock_key, v_new_attempts, null)
       on conflict (identifier) do update
         set failed_count = v_new_attempts, locked_until = null;
-      return query select false, 'wrong_password'::text, (5 - v_new_attempts), null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
+      return query select false, 'invalid_credentials'::text, 0, null::text, false, null::text, null::text, null::text, null::text, null::text, null::text, null::text;
     end if;
     return;
   end if;
 
   -- Éxito: limpiar intentos fallidos y sesiones vencidas
-  delete from public.login_attempts where identifier = v_lock_key or identifier = v_term;
+  delete from public.login_attempts where identifier = v_lock_key or identifier = v_term or identifier = ('unknown:' || v_term);
   delete from public.teacher_sessions where expires_at <= v_now;
 
+  v_must_change := (coalesce(v_teacher.role, 'docente') <> 'admin' and v_pass_trim = '123');
   v_token := encode(gen_random_bytes(32), 'hex');
-  insert into public.teacher_sessions(token, teacher_id, role, expires_at)
-  values (v_token, v_teacher.id, coalesce(v_teacher.role, 'docente'), v_now + interval '12 hours');
+  insert into public.teacher_sessions(token, teacher_id, role, must_change_password, expires_at)
+  values (v_token, v_teacher.id, coalesce(v_teacher.role, 'docente'), v_must_change, v_now + interval '12 hours');
 
   return query select
     true,
     null::text,
     0,
     v_token,
-    (coalesce(v_teacher.role, 'docente') <> 'admin' and v_pass_trim = '123'),
+    v_must_change,
     v_teacher.id,
     v_teacher.nombre,
     v_teacher.usuario,
@@ -348,7 +382,7 @@ declare
   v_sess record;
   v_t record;
 begin
-  select s.teacher_id, s.role into v_sess
+  select s.teacher_id, s.role, coalesce(s.must_change_password, false) as must_change_password into v_sess
   from public.teacher_sessions s
   where s.token = trim(coalesce(p_token, ''))
     and s.expires_at > timezone('utc'::text, now())
@@ -356,6 +390,11 @@ begin
 
   if not found then
     return query select false, 'unauthorized'::text, null::jsonb, null::timestamptz;
+    return;
+  end if;
+
+  if v_sess.must_change_password then
+    return query select false, 'must_change_password'::text, null::jsonb, null::timestamptz;
     return;
   end if;
 
@@ -403,7 +442,7 @@ declare
   v_curr_updated_at timestamptz;
   v_new_updated_at timestamptz := timezone('utc'::text, now());
 begin
-  select s.teacher_id, s.role into v_sess
+  select s.teacher_id, s.role, coalesce(s.must_change_password, false) as must_change_password into v_sess
   from public.teacher_sessions s
   where s.token = trim(coalesce(p_token, ''))
     and s.expires_at > v_new_updated_at
@@ -411,6 +450,11 @@ begin
 
   if not found then
     return query select false, false, 'unauthorized'::text, null::timestamptz;
+    return;
+  end if;
+
+  if v_sess.must_change_password then
+    return query select false, false, 'must_change_password'::text, null::timestamptz;
     return;
   end if;
 
@@ -475,6 +519,10 @@ set search_path = public, extensions
 as $$
 declare
   v_sess record;
+  v_attempt record;
+  v_lock_key text;
+  v_new_attempts integer;
+  v_now timestamptz := timezone('utc'::text, now());
   v_current_pass text;
   v_crypt_old text;
   v_old_valid boolean := false;
@@ -485,11 +533,21 @@ begin
   select s.teacher_id, s.role into v_sess
   from public.teacher_sessions s
   where s.token = trim(coalesce(p_token, ''))
-    and s.expires_at > timezone('utc'::text, now())
+    and s.expires_at > v_now
   limit 1;
 
   if not found then
     return query select false, 'unauthorized'::text;
+    return;
+  end if;
+
+  v_lock_key := 'chpass:' || lower(v_sess.teacher_id);
+  select failed_count, locked_until into v_attempt
+  from public.login_attempts
+  where identifier = v_lock_key;
+
+  if found and v_attempt.locked_until is not null and v_attempt.locked_until > v_now then
+    return query select false, 'locked'::text;
     return;
   end if;
 
@@ -529,16 +587,35 @@ begin
   end if;
 
   if not v_old_valid then
-    return query select false, 'wrong_password'::text;
+    v_new_attempts := coalesce(v_attempt.failed_count, 0) + 1;
+    if v_new_attempts >= 5 then
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_lock_key, 0, v_now + interval '60 seconds')
+      on conflict (identifier) do update
+        set failed_count = 0, locked_until = v_now + interval '60 seconds';
+      return query select false, 'locked'::text;
+    else
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_lock_key, v_new_attempts, null)
+      on conflict (identifier) do update
+        set failed_count = v_new_attempts, locked_until = null;
+      return query select false, 'wrong_password'::text;
+    end if;
     return;
   end if;
 
+  delete from public.login_attempts where identifier = v_lock_key;
+
   update public.teachers
   set password = crypt(v_clean_new, gen_salt('bf', 8)),
-      updated_at = timezone('utc'::text, now())
+      updated_at = v_now
   where id = v_sess.teacher_id;
 
-  -- Revocar sesiones de otros dispositivos al cambiar la clave
+  -- Habilitar la sesión actual tras rotar la clave por defecto y revocar otros dispositivos
+  update public.teacher_sessions
+  set must_change_password = false
+  where token = trim(p_token);
+
   delete from public.teacher_sessions
   where teacher_id = v_sess.teacher_id
     and token <> trim(p_token);
@@ -567,6 +644,10 @@ set search_path = public, extensions
 as $$
 declare
   v_sess record;
+  v_attempt record;
+  v_lock_key text;
+  v_new_attempts integer;
+  v_now timestamptz := timezone('utc'::text, now());
   v_admin_pass text;
   v_crypt_admin text;
   v_admin_valid boolean := false;
@@ -577,7 +658,7 @@ begin
   select s.teacher_id, s.role into v_sess
   from public.teacher_sessions s
   where s.token = trim(coalesce(p_token, ''))
-    and s.expires_at > timezone('utc'::text, now())
+    and s.expires_at > v_now
   limit 1;
 
   if not found or v_sess.role <> 'admin' then
@@ -585,8 +666,23 @@ begin
     return;
   end if;
 
-  if length(v_clean_new) < 3 then
+  v_lock_key := 'adminreset:' || lower(v_sess.teacher_id);
+  select failed_count, locked_until into v_attempt
+  from public.login_attempts
+  where identifier = v_lock_key;
+
+  if found and v_attempt.locked_until is not null and v_attempt.locked_until > v_now then
+    return query select false, 'locked'::text;
+    return;
+  end if;
+
+  if length(v_clean_new) < 6 then
     return query select false, 'password_too_short'::text;
+    return;
+  end if;
+
+  if v_clean_new = '123' then
+    return query select false, 'default_password_forbidden'::text;
     return;
   end if;
 
@@ -616,9 +712,24 @@ begin
   end if;
 
   if not v_admin_valid then
-    return query select false, 'wrong_admin_password'::text;
+    v_new_attempts := coalesce(v_attempt.failed_count, 0) + 1;
+    if v_new_attempts >= 5 then
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_lock_key, 0, v_now + interval '60 seconds')
+      on conflict (identifier) do update
+        set failed_count = 0, locked_until = v_now + interval '60 seconds';
+      return query select false, 'locked'::text;
+    else
+      insert into public.login_attempts(identifier, failed_count, locked_until)
+      values (v_lock_key, v_new_attempts, null)
+      on conflict (identifier) do update
+        set failed_count = v_new_attempts, locked_until = null;
+      return query select false, 'wrong_admin_password'::text;
+    end if;
     return;
   end if;
+
+  delete from public.login_attempts where identifier = v_lock_key;
 
   if not exists (select 1 from public.teachers where id = p_target_teacher_id) then
     return query select false, 'target_not_found'::text;
@@ -627,7 +738,7 @@ begin
 
   update public.teachers
   set password = crypt(v_clean_new, gen_salt('bf', 8)),
-      updated_at = timezone('utc'::text, now())
+      updated_at = v_now
   where id = p_target_teacher_id;
 
   -- Revocar sesiones activas del docente restablecido
@@ -831,3 +942,12 @@ grant execute on function public.admin_export_all_teachers(text) to anon, authen
 
 -- 18. Validación posterior de integridad (debe coincidir exactamente con total_docentes_antes = 154)
 select count(*) as total_docentes_despues from public.teachers;
+
+-- 19. Auditoría NV-01 (solo lectura): cuántos docentes siguen con la contraseña inicial '123'
+select count(*) as docentes_con_clave_123
+from public.teachers
+where coalesce(role, 'docente') <> 'admin'
+  and (
+    (password like '$2%' and crypt('123', password) = password)
+    or trim(coalesce(password, '')) = '123'
+  );

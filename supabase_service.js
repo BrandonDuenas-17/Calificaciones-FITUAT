@@ -172,7 +172,7 @@ const SupabaseService = {
 
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) {
-        return { success: false, reason: "user_not_found" };
+        return { success: false, reason: "invalid_credentials" };
       }
       if (typeof row !== "object" || typeof row.success !== "boolean") {
         this.lastError = "La red Wi-Fi interceptó la respuesta (verifica el portal cautivo de la UAT).";
@@ -202,7 +202,7 @@ const SupabaseService = {
 
       return {
         success: false,
-        reason: row.reason || "wrong_password",
+        reason: row.reason || "invalid_credentials",
         retryAfter: Number(row.retry_after) || 0
       };
     } catch (e) {
@@ -382,7 +382,11 @@ const SupabaseService = {
       }
 
       if (!row.ok) {
-        const msg = row.reason === "unauthorized" ? "Sesión expirada. Vuelve a iniciar sesión." : (row.reason || "No autorizado");
+        const msg = row.reason === "unauthorized"
+          ? "Sesión expirada. Vuelve a iniciar sesión."
+          : (row.reason === "must_change_password"
+            ? "Por seguridad, debes cambiar tu contraseña inicial ('123') antes de guardar."
+            : (row.reason || "No autorizado"));
         if (typeof App !== "undefined" && App.setCloudSaveStatus) {
           App.setCloudSaveStatus("error", msg);
         }
@@ -440,6 +444,7 @@ const SupabaseService = {
           wrong_password: "La contraseña actual ingresada es incorrecta.",
           password_too_short: "La nueva contraseña debe tener al menos 6 caracteres.",
           default_password_forbidden: "No puedes volver a usar '123' como contraseña.",
+          locked: "Demasiados intentos fallidos. Espera 60 segundos antes de volver a intentarlo.",
           unauthorized: "Tu sesión expiró. Vuelve a iniciar sesión."
         };
         this.lastError = map[row?.reason] || "No se pudo actualizar la contraseña.";
@@ -487,7 +492,9 @@ const SupabaseService = {
           wrong_admin_password: "La contraseña de administrador es incorrecta.",
           forbidden: "Se requieren privilegios de Coordinación Académica.",
           target_not_found: "Docente no encontrado en la base de datos.",
-          password_too_short: "La nueva contraseña debe tener al menos 3 caracteres."
+          password_too_short: "La nueva contraseña debe tener al menos 6 caracteres.",
+          default_password_forbidden: "No se permite asignar '123' como contraseña.",
+          locked: "Demasiados intentos fallidos. Espera 60 segundos antes de volver a intentarlo."
         };
         this.lastError = map[row?.reason] || "No se pudo restablecer la contraseña.";
         return false;

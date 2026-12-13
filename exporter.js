@@ -10,7 +10,9 @@ const Exporter = {
     let headers = [];
     let rows = [];
 
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = (typeof MathEngine !== "undefined" && MathEngine.clampUnitsCount)
+      ? MathEngine.clampUnitsCount(course.unidadesCount)
+      : Math.min(10, Math.max(1, Math.floor(Number(course.unidadesCount)) || 5));
     const unitIndices = Array.from({ length: numUnits }, (_, i) => i + 1);
 
     if (mode === 'teams') {
@@ -109,16 +111,19 @@ const Exporter = {
       });
     }
 
-    const grupoSuffix = course.grupo ? `_${course.grupo.replace(/\s+/g, '_')}` : '';
-    const filename = `FIUAT_${course.nombre.replace(/\s+/g, '_')}${grupoSuffix}_${course.periodo}_${mode === 'teams' ? 'TEAMS_PUBLICACION' : 'CONTROL_DOCENTE'}.xlsx`;
+    const grupoSuffix = course.grupo ? `_${Exporter.sanitizeFilename(course.grupo)}` : '';
+    const safeNombre = Exporter.sanitizeFilename(course.nombre || 'Materia');
+    const safePeriodo = Exporter.sanitizeFilename(course.periodo || 'Periodo');
+    const filename = `FIUAT_${safeNombre}${grupoSuffix}_${safePeriodo}_${mode === 'teams' ? 'TEAMS_PUBLICACION' : 'CONTROL_DOCENTE'}.xlsx`;
 
     // Sanitización contra inyección de fórmulas en Excel (CWE-1236 - SEC-07)
+    const safeHeaders = headers.map(h => Exporter.sanitizeForSpreadsheet(h));
     const sanitizedRows = rows.map(r => r.map(cell => Exporter.sanitizeForSpreadsheet(cell)));
 
     // Si la librería SheetJS (XLSX) está presente
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();
-      const wsData = [headers, ...sanitizedRows];
+      const wsData = [safeHeaders, ...sanitizedRows];
       const ws = XLSX.utils.aoa_to_sheet(wsData);
 
       // Anchos de columna optimizados
@@ -151,10 +156,16 @@ const Exporter = {
     if (val === null || val === undefined) return "";
     if (typeof val === 'number') return val;
     const str = String(val);
-    if (/^[=+@\-\t\r]/.test(str)) {
+    if (/^[\s\u00A0]*[=+@\-|]|^[\t\r\n]/.test(str)) {
       return "'" + str;
     }
     return str;
+  },
+
+  sanitizeFilename: function(name) {
+    return String(name || "Archivo")
+      .replace(/[\/\\:*?"<>|\s]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "Archivo";
   },
 
   // Método seguro de guardado que funciona tanto en protocolo file:// como en web
@@ -230,7 +241,10 @@ const Exporter = {
   // Fallback CSV en caso de no contar con conexión a CDN de SheetJS
   exportToCSV: function(headers, rows, filename) {
     let csvContent = "\uFEFF"; // BOM para acentos en Excel
-    csvContent += headers.map(h => `"${h}"`).join(",") + "\r\n";
+    csvContent += headers.map(h => {
+      const cleanH = Exporter.sanitizeForSpreadsheet(h !== null && h !== undefined ? h : '');
+      return `"${String(cleanH).replace(/"/g, '""')}"`;
+    }).join(",") + "\r\n";
     rows.forEach(row => {
       csvContent += row.map(val => {
         const clean = Exporter.sanitizeForSpreadsheet(val !== null && val !== undefined ? val : '');
@@ -329,15 +343,18 @@ const Exporter = {
       ];
     });
 
-    const grupoSuffix = course.grupo ? `_${course.grupo.replace(/\s+/g, '_')}` : '';
-    const filename = `FIUAT_ASISTENCIAS_${(course.nombre || 'Materia').replace(/\s+/g, '_')}${grupoSuffix}_${course.periodo}_U${currentUnit}.xlsx`;
+    const grupoSuffix = course.grupo ? `_${Exporter.sanitizeFilename(course.grupo)}` : '';
+    const safeNombre = Exporter.sanitizeFilename(course.nombre || 'Materia');
+    const safePeriodo = Exporter.sanitizeFilename(course.periodo || 'Periodo');
+    const filename = `FIUAT_ASISTENCIAS_${safeNombre}${grupoSuffix}_${safePeriodo}_U${currentUnit}.xlsx`;
 
     // Sanitización SEC-07
+    const safeHeaders = headers.map(h => Exporter.sanitizeForSpreadsheet(h));
     const sanitizedRows = rows.map(r => r.map(cell => Exporter.sanitizeForSpreadsheet(cell)));
 
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();
-      const wsData = [headers, ...sanitizedRows];
+      const wsData = [safeHeaders, ...sanitizedRows];
       const ws = XLSX.utils.aoa_to_sheet(wsData);
 
       ws['!cols'] = [

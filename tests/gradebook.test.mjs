@@ -593,3 +593,87 @@ test("Directorio: getStudentCoursesSummary maneja alumno sin materias inscritas"
     App.data = prevData;
   }
 });
+
+test("Seguridad v87: CWE-1236 avanzado, clampUnitsCount, NaN faltas, sanitizeBackupPayload y sellado IIFE", () => {
+  // 1. CWE-1236 bypasses (espacios/saltos iniciales, encabezados CSV con comillas/fórmulas y nombres de archivo)
+  assert.equal(Exporter.sanitizeForSpreadsheet(" =CMD()"), "' =CMD()");
+  assert.equal(Exporter.sanitizeForSpreadsheet("\n+1+1"), "'\n+1+1");
+  assert.equal(Exporter.sanitizeForSpreadsheet("   -2*3"), "'   -2*3");
+  assert.equal(Exporter.sanitizeFilename('Materia: A/B*C?"<x>|'), "Materia_A_B_C_x");
+
+  let capturedCsv = "";
+  const prevSaveFileSafe = Exporter.saveFileSafe;
+  Exporter.saveFileSafe = (content) => { capturedCsv = content; };
+  try {
+    Exporter.exportToCSV(['=cmd', 'Col "X", =2'], [[' =1+1', 'normal']], 'out.csv');
+  } finally {
+    Exporter.saveFileSafe = prevSaveFileSafe;
+  }
+  assert.ok(capturedCsv.includes("\"'=cmd\""));
+  assert.ok(capturedCsv.includes("\"Col \"\"X\"\", =2\""));
+  assert.ok(capturedCsv.includes("\"' =1+1\""));
+
+  // 2. clampUnitsCount (anti-DoS) y no-NaN en faltas
+  assert.equal(MathEngine.clampUnitsCount(999999), 10);
+  assert.equal(MathEngine.clampUnitsCount(0), 5);
+  assert.equal(MathEngine.clampUnitsCount("NaN"), 5);
+
+  const nanCourse = {
+    unidadesCount: 2,
+    asistenciaConfig: { limiteFaltasActivo: true, consecuenciaActiva: true, ambitoLimite: "semestre", maxFaltas: 2, modoExceder: "alerta_sd" }
+  };
+  const nanRec = { firmas: { u1: 10 }, examenes: { u1: 90 }, faltas: { u1: "abc", u2: 3 } };
+  const nanCalcs = MathEngine.calculateStudentGrades(nanRec, nanCourse);
+  assert.equal(nanCalcs.faltasU[1], 0);
+  assert.equal(nanCalcs.isSinDerechoU[1], true);
+
+  // 3. sanitizeBackupPayload limpia unitDates XSS, asistenciaTotalClasses, unidadesCount y claves prototipo
+  const dirtyPayload = {
+    students: [{ matricula: "1", nombre: "Ana", carrera: "ISC" }],
+    courses: [{
+      id: "c1",
+      nombre: "Mat",
+      unidadesCount: 50000,
+      asistenciaTotalClasses: { u1: "<b>xss</b>", u2: 14, "__proto__": 99 },
+      unitDates: {
+        u1: { inicio: '2026-08-17', fin: '"><img src=x onerror=alert(1)>' },
+        "__proto__": { inicio: "2026-01-01", fin: "2026-01-02" }
+      },
+      records: []
+    }]
+  };
+  const cleanPayload = App.sanitizeBackupPayload(dirtyPayload);
+  assert.equal(cleanPayload.courses[0].unidadesCount, 10);
+  assert.equal(cleanPayload.courses[0].asistenciaTotalClasses.u1, undefined);
+  assert.equal(cleanPayload.courses[0].asistenciaTotalClasses.u2, 14);
+  assert.equal(cleanPayload.courses[0].unitDates.u1.inicio, "2026-08-17");
+  assert.equal(cleanPayload.courses[0].unitDates.u1.fin, "");
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanPayload.courses[0].unitDates, "__proto__"), false);
+
+  // 4. getStudentCoursesSummary coerce maxFirmas y unidad ante payloads JSONB
+  const prevData = App.data;
+  try {
+    App.data = {
+      students: [{ matricula: "A1", nombre: "Alumno", carrera: "ISC" }],
+      courses: [{
+        id: "c1",
+        nombre: "Curso",
+        unidadesCount: 1,
+        firmasMaxConfig: { u1: '10"><script>alert(1)</script>' },
+        attendanceSessions: [{ id: "s1", unidad: '1<img src=x>', fecha: "2026-08-17", tema: "Clase" }],
+        records: [{ matricula: "A1", attendanceDays: { s1: "F" } }]
+      }]
+    };
+    const sum = App.getStudentCoursesSummary("A1");
+    assert.equal(sum.courses[0].units[0].maxFirmas, 10);
+    assert.equal(sum.courses[0].incidents[0].unidad, 1);
+  } finally {
+    App.data = prevData;
+  }
+
+  // 5. Privacidad IIFE y sellado de isAdmin
+  assert.equal(globalThis._setAuthenticatedUser, undefined);
+  assert.equal(globalThis._currentSessionUser, undefined);
+  try { App.isAdmin = () => true; } catch (e) { }
+  assert.equal(App.isAdmin(), false);
+});

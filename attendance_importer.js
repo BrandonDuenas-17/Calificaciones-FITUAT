@@ -41,7 +41,7 @@ Object.assign(App, {
 
     const unitSelect = document.getElementById("excelImportTargetUnit");
     if (unitSelect) {
-      const numU = Number(course.unidadesCount) || 5;
+      const numU = MathEngine.clampUnitsCount(course.unidadesCount);
       let opts = "";
       for (let u = 1; u <= numU; u++) {
         opts += `<option value="${u}" ${u === currentUnit ? 'selected' : ''}>Unidad ${u}</option>`;
@@ -148,7 +148,7 @@ Object.assign(App, {
     if (dateColumns.length === 0) return;
 
     const course = this.getActiveCourse();
-    const numUnits = Math.max(1, Number(course ? course.unidadesCount : 3) || 3);
+    const numUnits = MathEngine.clampUnitsCount(course ? course.unidadesCount : 3);
     const totalDates = dateColumns.length;
 
     const baseCount = Math.floor(totalDates / numUnits);
@@ -189,7 +189,7 @@ Object.assign(App, {
     }
 
     const course = this.getActiveCourse();
-    const numUnits = Math.max(1, Number(course ? course.unidadesCount : 3) || 3);
+    const numUnits = MathEngine.clampUnitsCount(course ? course.unidadesCount : 3);
 
     if (!state.unitRanges || Object.keys(state.unitRanges).length === 0) {
       let matchedAny = false;
@@ -353,7 +353,7 @@ Object.assign(App, {
     let bestSheet = workbook.SheetNames[0];
     let highestScore = -999;
 
-    workbook.SheetNames.forEach(sheetName => {
+    workbook.SheetNames.slice(0, 20).forEach(sheetName => {
       let score = 0;
       const cleanName = this._cleanMatchText(sheetName);
 
@@ -422,6 +422,14 @@ Object.assign(App, {
 
   processAttendanceExcelFile: function(file) {
     if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name || "")) {
+      alert("Formato de archivo no válido. Usa un libro de Excel (.xlsx, .xls) o CSV (.csv).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("El archivo supera el tamaño máximo permitido de 5 MB.");
+      return;
+    }
     if (typeof XLSX === "undefined") {
       alert("Error: La librería de lectura de Excel (SheetJS) no está disponible en este momento.");
       return;
@@ -435,7 +443,7 @@ Object.assign(App, {
     reader.onload = (e) => {
       try {
         const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
+        const workbook = XLSX.read(data, { type: 'array', sheetRows: 1000 });
         if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
           alert("El archivo no contiene hojas legibles.");
           return;
@@ -728,7 +736,7 @@ Object.assign(App, {
     const course = this.getActiveCourse();
     const records = (course && course.records) ? course.records : [];
     const studentsMap = this.getStudentsMap();
-    const numUnits = Math.max(1, Number(course ? course.unidadesCount : 3) || 3);
+    const numUnits = MathEngine.clampUnitsCount(course ? course.unidadesCount : 3);
 
     const modeContainer = document.getElementById("excelImportModeContainer");
     const targetUnitContainer = document.getElementById("excelImportTargetUnitContainer");
@@ -939,8 +947,10 @@ Object.assign(App, {
         });
       } else {
         const uKey = `u${state.targetUnit || 1}`;
-        const currF = (rec.faltas && rec.faltas[uKey] !== undefined) ? rec.faltas[uKey] : "-";
-        const currA = (rec.asistencia && rec.asistencia[uKey] !== undefined) ? rec.asistencia[uKey] : "-";
+        const rawCurrF = (rec.faltas && rec.faltas[uKey] !== undefined && rec.faltas[uKey] !== "") ? Number(rec.faltas[uKey]) : NaN;
+        const rawCurrA = (rec.asistencia && rec.asistencia[uKey] !== undefined && rec.asistencia[uKey] !== null && rec.asistencia[uKey] !== "") ? Number(rec.asistencia[uKey]) : NaN;
+        const currF = Number.isFinite(rawCurrF) ? rawCurrF : "-";
+        const currA = Number.isFinite(rawCurrA) ? rawCurrA : "-";
         const emptyUnitStats = {};
         for (let u = 1; u <= numUnits; u++) {
           emptyUnitStats[u] = {
@@ -1057,8 +1067,8 @@ Object.assign(App, {
           faltasCell = `<div style="font-size: 11px;">${fArr.join(" • ")}</div>`;
           pctCell = `<div style="font-size: 11px;">${pArr.join(" • ")}</div>`;
         } else {
-          faltasCell = `<span style="font-weight: 700; ${isOk && item.faltas > 0 ? 'color: var(--color-red);' : ''}">${item.faltas !== undefined ? item.faltas : '-'}</span>`;
-          pctCell = `<span style="font-weight: 700; ${isOk ? 'color: var(--uat-orange);' : ''}">${item.asistenciaPct !== undefined && item.asistenciaPct !== null ? item.asistenciaPct + '%' : '-'}</span>`;
+          faltasCell = `<span style="font-weight: 700; ${isOk && Number(item.faltas) > 0 ? 'color: var(--color-red);' : ''}">${item.faltas !== undefined ? this.escapeHtml(item.faltas) : '-'}</span>`;
+          pctCell = `<span style="font-weight: 700; ${isOk ? 'color: var(--uat-orange);' : ''}">${item.asistenciaPct !== undefined && item.asistenciaPct !== null ? this.escapeHtml(item.asistenciaPct) + '%' : '-'}</span>`;
         }
 
         rowsHtml += `
@@ -1122,7 +1132,7 @@ Object.assign(App, {
       return;
     }
 
-    const numUnits = Math.max(1, Number(course.unidadesCount) || 3);
+    const numUnits = MathEngine.clampUnitsCount(course.unidadesCount);
     const syncSessions = document.getElementById("excelImportSyncSessionsCheckbox")?.checked;
     const dateColumns = state.detectedColumns ? state.detectedColumns.dateColumns : [];
     const isMultiUnit = (state.mode === "multi_unit" && dateColumns.length > 0);

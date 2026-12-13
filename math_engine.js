@@ -10,6 +10,13 @@ const MathEngine = {
     return `${yyyy}-${mm}-${dd}`;
   },
 
+  // Acota el número de unidades a [1, 10] para prevenir DoS en bucles/exportaciones
+  clampUnitsCount: function(val) {
+    const n = Math.floor(Number(val));
+    if (!Number.isFinite(n) || n < 1) return 5;
+    return Math.min(10, n);
+  },
+
   normalizePeriodo: function(p) {
     if (!p || typeof p !== "string" || !p.trim()) return "2026 - 3 OTOÑO";
     const trimmed = p.trim();
@@ -72,7 +79,7 @@ const MathEngine = {
   getStudentSemesterFaltas: function(record, course, currentUnitOverride, currentUnitFaltasVal) {
     if (!record) return 0;
     let total = 0;
-    const numUnits = Number(course && course.unidadesCount) || 5;
+    const numUnits = this.clampUnitsCount(course && course.unidadesCount);
     for (let u = 1; u <= numUnits; u++) {
       const uKey = `u${u}`;
       if (currentUnitOverride && u === currentUnitOverride && currentUnitFaltasVal !== undefined) {
@@ -118,11 +125,11 @@ const MathEngine = {
     let hasAnySinDerecho = false;
 
     let totalFaltasSemestre = 0;
-    const totalUnitsCount = Number(course.unidadesCount) || 5;
+    const totalUnitsCount = this.clampUnitsCount(course.unidadesCount);
     for (let u = 1; u <= totalUnitsCount; u++) {
       const uKey = `u${u}`;
       const fNum = (record.faltas && record.faltas[uKey] !== undefined && record.faltas[uKey] !== "")
-        ? Number(record.faltas[uKey])
+        ? (Number(record.faltas[uKey]) || 0)
         : 0;
       faltasU[u] = fNum;
       totalFaltasSemestre += fNum;
@@ -185,14 +192,14 @@ const MathEngine = {
           if (pierdeAsistEnU) {
             puntajeAsist = 0;
           } else {
-            const numA = Math.min(100, Math.max(0, Number(asist)));
+            const numA = Math.min(100, Math.max(0, Number(asist) || 0));
             puntajeAsist = (numA / 100) * wAsist;
           }
         }
 
         let puntajePart = 0;
         if (hasPart && wPart > 0) {
-          const numP = Math.max(0, Number(part));
+          const numP = Math.max(0, Number(part) || 0);
           const pctP = maxP > 0 ? Math.min(1, numP / maxP) : 0;
           puntajePart = pctP * wPart;
         }
@@ -271,7 +278,7 @@ const MathEngine = {
     const count = records.length;
     if (count === 0) return stats;
 
-    const numUnits = Number(course.unidadesCount) || 5;
+    const numUnits = this.clampUnitsCount(course.unidadesCount);
 
     for (let u = 1; u <= numUnits; u++) {
       const uKey = `u${u}`;
