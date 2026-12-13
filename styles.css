@@ -6686,7 +6686,7 @@ body.is-login-screen .main-content {
   }
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1120px) and (min-width: 769px) {
   .gradebook-header-top {
     flex-wrap: wrap !important;
     gap: 10px !important;
