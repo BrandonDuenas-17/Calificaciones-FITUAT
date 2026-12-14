@@ -7952,3 +7952,740 @@ body.is-login-screen .main-content {
     font-size: 15px;
   }
 }
+
+/* ==========================================================================
+   CORRECCIONES AUDITORÍA MÓVIL v89 (/impeccable adapt + harden + colorize + layout)
+   ========================================================================== */
+
+/* P0 #3 & P1 #9 — Defaults en escritorio */
+.sabana-mobile-mat {
+  display: none;
+}
+
+.btn-delete-active-session {
+  display: none;
+}
+
+.btn-danger-outline {
+  color: var(--color-red) !important;
+  border-color: rgba(185, 28, 28, 0.35) !important;
+  background: rgba(185, 28, 28, 0.05) !important;
+}
+
+.btn-danger-outline:hover {
+  background: rgba(185, 28, 28, 0.12) !important;
+  border-color: var(--color-red) !important;
+}
+
+[data-theme="dark"] .btn-danger-outline {
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  background: rgba(248, 113, 113, 0.08) !important;
+}
+
+/* P1 #5 — Modo Oscuro: botón Añadir Fecha en Sábana */
+[data-theme="dark"] .btn-att-add-date {
+  background: #26262a !important;
+  color: #f3f4f6 !important;
+  border: 1px solid #3f3f46 !important;
+}
+
+[data-theme="dark"] .btn-att-add-date:hover {
+  background: #323238 !important;
+  border-color: var(--uat-orange) !important;
+  color: #ffffff !important;
+}
+
+/* P1 #7 — Barra inferior fuera del contenedor de scroll horizontal */
+.table-bottom-bar {
+  border: 1px solid var(--border-color);
+  border-top: 1px solid var(--border-color);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* P2 #11 — Checkboxes más cómodos */
+.manage-checkbox-label {
+  min-height: 36px;
+}
+
+.manage-checkbox-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* P2 #12 — Ficha botón real */
+button.rollup-mobile-hint {
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+[data-theme="dark"] button.rollup-mobile-hint {
+  background: #2b2b2e;
+  border-color: #3f3f46;
+  color: #f3f4f6;
+}
+
+/* P3 #6 — KPIs alineados en base aunque el título salte a 2 líneas */
+.dir-kpi-card {
+  justify-content: space-between;
+}
+
+/* P2 #13 — Anti-zoom en iOS para cualquier pantalla táctil (incluye móvil horizontal > 768px) */
+@media (pointer: coarse) {
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[type="date"],
+  input[type="email"],
+  input[type="password"],
+  textarea,
+  select,
+  .cell-input,
+  .firmas-num-input,
+  .att-grid-input,
+  .form-control,
+  .search-input,
+  .course-selector-select,
+  .footer-max-firmas-input {
+    font-size: 16px !important;
+  }
+}
+
+/* P2 #13 — Móvil Horizontal (ej. 844x390) */
+@media (max-height: 480px) and (pointer: coarse) {
+  .notion-topbar {
+    min-height: 44px !important;
+    padding: 4px 12px !important;
+  }
+
+  .nav-tabs {
+    min-height: 36px !important;
+    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+  }
+
+  .gradebook-header-container {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .table-toolbar {
+    padding: 6px 0 !important;
+    gap: 6px !important;
+  }
+}
+
+/* Modales responsivos (P0 #4 & P2 #11) */
+@media (max-width: 640px) {
+  .unit-date-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .unit-date-inputs {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex: 1 1 auto !important;
+    gap: 8px !important;
+  }
+
+  .unit-date-pair {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .unit-date-pair span {
+    min-width: 28px !important;
+    font-size: 12px !important;
+  }
+
+  .unit-date-pair input[type="date"] {
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 6px 10px !important;
+    font-size: 16px !important;
+  }
+
+  .manage-weights-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    align-items: end !important;
+    gap: 12px 10px !important;
+  }
+
+  .manage-faltas-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .manage-faltas-grid #manageMaxFaltasLabel {
+    text-align: left !important;
+  }
+
+  .manage-extra-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  .manage-extra-actions .btn {
+    width: 100% !important;
+    min-height: 42px !important;
+  }
+}
+
+/* Móvil Principal (<= 768px) */
+@media (max-width: 768px) {
+  .hide-on-mobile {
+    display: none !important;
+  }
+
+  /* P0 #1 & P3 #1 — Pies de modales apilados sin desborde lateral */
+  .modal-footer-actions {
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .modal-footer-actions .btn {
+    width: 100% !important;
+    min-height: 44px !important;
+  }
+
+  .official-cal-modal-footer {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  .official-cal-modal-footer .btn {
+    width: 100% !important;
+    min-height: 44px !important;
+    white-space: normal !important;
+    height: auto !important;
+    padding: 10px 14px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* P0 #2 — Aviso de búsqueda vacía siempre centrado dentro del viewport móvil */
+  .gradebook-empty-search-cell {
+    padding: 20px 12px !important;
+    text-align: left !important;
+  }
+
+  .gradebook-empty-search-sticky {
+    position: sticky !important;
+    left: 12px !important;
+    width: calc(100vw - 44px) !important;
+    max-width: calc(100vw - 44px) !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    text-align: center !important;
+  }
+
+  /* P1 #6 — Matrícula completa de 10 dígitos visible sin recorte en Calificador y Directorio */
+  .notion-table-gradebook:not(.attendance-sabana-table) th:first-child,
+  .notion-table-gradebook:not(.attendance-sabana-table) td:first-child,
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-sticky-1 {
+    width: 124px !important;
+    min-width: 124px !important;
+    max-width: 124px !important;
+  }
+
+  .notion-table-gradebook:not(.attendance-sabana-table) .col-matricula .cell-input {
+    padding: 4px 4px !important;
+    text-align: center !important;
+  }
+
+  .notion-table-gradebook:not(.attendance-sabana-table) tfoot td.col-sticky-footer {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 25 !important;
+    width: 148px !important;
+    min-width: 148px !important;
+    max-width: 272px !important;
+    background-color: var(--bg-secondary) !important;
+    box-shadow: 4px 0 8px rgba(15, 23, 42, 0.06) !important;
+  }
+
+  [data-theme="dark"] .notion-table-gradebook:not(.attendance-sabana-table) tfoot td.col-sticky-footer {
+    background-color: #202023 !important;
+    box-shadow: 4px 0 10px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .notion-table-directory .col-dir-matricula,
+  .notion-table-directory tbody tr[data-dir-search] td.col-matricula {
+    width: 136px !important;
+    min-width: 136px !important;
+    max-width: 136px !important;
+  }
+
+  .notion-table-directory .col-dir-nombre,
+  .notion-table-directory tbody tr[data-dir-search] td:nth-child(2) {
+    width: 220px !important;
+    min-width: 220px !important;
+  }
+
+  /* P1 #7 — Barra inferior fuera del scroll horizontal */
+  .table-bottom-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    margin-top: 0 !important;
+  }
+
+  .table-bottom-bar .add-row-btn {
+    min-height: 44px !important;
+    width: 100% !important;
+    justify-content: center !important;
+    border: 1px solid var(--border-color) !important;
+    background: var(--bg-primary) !important;
+  }
+
+  .table-bottom-bar .cloud-save-status-indicator {
+    justify-content: flex-start !important;
+    width: 100% !important;
+    padding: 6px 10px !important;
+  }
+
+  .dir-table-bottom-bar.dir-mobile-table-visible {
+    display: flex !important;
+  }
+
+  /* P1 #8 — Evitar solapamiento de Maximizar Calificador con la barra inferior y doble scroll */
+  .main-content.has-table-view .notion-table-wrapper:not(.attendance-cards-wrapper) {
+    max-height: 62dvh !important;
+    height: auto !important;
+  }
+
+  body.gradebook-focus-mode .notion-table-wrapper,
+  body.gradebook-focus-mode .attendance-sabana-wrapper {
+    max-height: calc(100dvh - 196px - env(safe-area-inset-bottom, 0px)) !important;
+    height: auto !important;
+  }
+
+  /* P2 #10 — Selector de modos en Asistencias con alturas iguales */
+  .attendance-mode-selector {
+    gap: 6px !important;
+    align-items: stretch !important;
+  }
+
+  .attendance-mode-tab-btn {
+    min-height: 44px !important;
+    height: 100% !important;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+  }
+
+  /* P0 #3 & P1 #9 — Asistencias Sábana: ocultar # y Matrícula, mostrar matrícula bajo Nombre */
+  .attendance-sabana-table th.col-sabana-col-1,
+  .attendance-sabana-table td.col-sabana-col-1,
+  .attendance-sabana-table th.col-sabana-col-2,
+  .attendance-sabana-table td.col-sabana-col-2 {
+    display: none !important;
+  }
+
+  .attendance-sabana-table .col-sabana-col-3,
+  .attendance-sabana-table thead th.col-sabana-col-3,
+  .attendance-sabana-table tfoot td.col-sabana-col-3 {
+    width: 132px !important;
+    min-width: 132px !important;
+    max-width: 132px !important;
+    left: 0 !important;
+  }
+
+  .sabana-student-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.25;
+  }
+
+  .sabana-mobile-mat {
+    display: block;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--text-tertiary);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+
+  .att-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, 32px) !important;
+    gap: 4px !important;
+    justify-content: center !important;
+    margin-top: 4px !important;
+  }
+
+  .btn-att-hdr-action {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    font-size: 13px !important;
+    border-radius: 6px !important;
+  }
+
+  /* P0 #3 & P1 #9 — Pase Diario y Vaciado Rápido: Tarjetas táctiles sin scroll horizontal */
+  .session-pill .btn-delete-session {
+    display: none !important;
+  }
+
+  .btn-delete-active-session {
+    display: inline-flex !important;
+    min-height: 40px !important;
+  }
+
+  .session-actions-right {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .session-actions-right .btn {
+    flex: 1 1 auto !important;
+    min-height: 42px !important;
+  }
+
+  .attendance-cards-wrapper {
+    border: none !important;
+    background: transparent !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+
+  .attendance-diario-table,
+  .attendance-rapido-table {
+    display: block !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    border: none !important;
+  }
+
+  .attendance-diario-table thead,
+  .attendance-rapido-table thead {
+    display: none !important;
+  }
+
+  .attendance-diario-table tbody,
+  .attendance-rapido-table tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .attendance-diario-table tr {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding: 12px !important;
+    background: var(--bg-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--shadow-sm) !important;
+    width: 100% !important;
+  }
+
+  .attendance-rapido-table tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    padding: 12px !important;
+    background: var(--bg-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--shadow-sm) !important;
+    width: 100% !important;
+  }
+
+  .attendance-diario-table td,
+  .attendance-rapido-table td {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .attendance-diario-table td.col-index,
+  .attendance-rapido-table td.col-index {
+    display: none !important;
+  }
+
+  .attendance-diario-table td.col-nombre,
+  .attendance-rapido-table td.col-nombre {
+    order: 1;
+    grid-column: 1 / -1 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: var(--text-primary) !important;
+    line-height: 1.3 !important;
+  }
+
+  .attendance-diario-table td.col-matricula,
+  .attendance-rapido-table td.col-matricula {
+    order: 2;
+    grid-column: 1 / -1 !important;
+    font-size: 12px !important;
+    font-family: var(--font-mono) !important;
+    color: var(--text-tertiary) !important;
+    text-align: left !important;
+    margin-top: -4px !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px dashed var(--border-color) !important;
+  }
+
+  .attendance-diario-table td.col-diario-pills {
+    order: 3;
+    text-align: left !important;
+  }
+
+  .attendance-diario-table .attendance-pills-group {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .attendance-diario-table .btn-att-pill {
+    min-height: 44px !important;
+    height: 44px !important;
+    width: 100% !important;
+    font-size: 15px !important;
+    border-radius: 10px !important;
+  }
+
+  .attendance-diario-table td.col-diario-part,
+  .attendance-diario-table td.col-diario-acum {
+    order: 4;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-top: 6px !important;
+    border-top: 1px dashed var(--border-color) !important;
+    text-align: right !important;
+  }
+
+  .attendance-diario-table td.col-diario-part::before,
+  .attendance-diario-table td.col-diario-acum::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .attendance-diario-table .btn-part-step {
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .attendance-rapido-table td.col-quick-field {
+    order: 3;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    text-align: left !important;
+  }
+
+  .attendance-rapido-table td.col-quick-field::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+  }
+
+  .attendance-rapido-table td.col-quick-field .cell-input {
+    min-height: 40px !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 8px !important;
+    background: var(--bg-secondary) !important;
+  }
+
+  .attendance-rapido-table td.col-quick-pct,
+  .attendance-rapido-table td.col-quick-status {
+    order: 4;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding-top: 6px !important;
+    border-top: 1px dashed var(--border-color) !important;
+  }
+
+  .attendance-rapido-table td.col-quick-pct::before,
+  .attendance-rapido-table td.col-quick-status::before {
+    content: attr(data-label);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 0 !important;
+  }
+
+  /* P2 #12 — Estandarización de alturas táctiles */
+  .teacher-profile-btn,
+  #themeToggleBtn {
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+
+  .gradebook-select-pill {
+    min-height: 40px !important;
+    height: auto !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  .gradebook-semester-select,
+  .gradebook-course-select {
+    min-height: 36px !important;
+  }
+
+  .units-quick-stepper {
+    justify-content: space-between !important;
+    padding: 4px 10px !important;
+    min-height: 42px !important;
+  }
+
+  .btn-stepper-unit {
+    min-width: 40px !important;
+    width: 40px !important;
+    height: 36px !important;
+  }
+
+  #gradebookSearchInput {
+    min-height: 40px !important;
+  }
+
+  .btn-focus-toggle {
+    min-height: 40px !important;
+    border-color: rgba(15, 39, 68, 0.25) !important;
+    background: var(--bg-primary) !important;
+    box-shadow: var(--shadow-sm) !important;
+  }
+
+  .attendance-unit-chip {
+    min-height: 36px !important;
+    padding: 6px 12px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+
+  .btn-add-session-pill {
+    min-height: 38px !important;
+  }
+
+  .uat-calendar-strip .btn,
+  .quick-attendance-toolbar .btn,
+  .header-actions .btn,
+  .export-card .btn,
+  .student-search-box .btn {
+    min-height: 42px !important;
+  }
+
+  .teams-checkboxes input[type="checkbox"] {
+    width: 20px !important;
+    height: 20px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* P3 #3 — Directorio: Editar Tabla + contador en la misma fila y meta sin punto colgado */
+  .dir-toolbar {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+
+  .dir-toolbar-left {
+    display: contents !important;
+  }
+
+  .dir-search-wrap {
+    order: 1 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .dir-mobile-edit-toggle {
+    order: 2 !important;
+    min-height: 40px !important;
+  }
+
+  .dir-toolbar .toolbar-right {
+    order: 3 !important;
+    margin-left: auto !important;
+    width: auto !important;
+  }
+
+  .dir-mobile-card-meta {
+    gap: 4px 10px !important;
+  }
+
+  /* P3 #7 — Toasts arriba en móvil para no tapar Cerrar Sesión en el modal de cuenta */
+  .toast-container {
+    top: max(12px, env(safe-area-inset-top, 12px)) !important;
+    bottom: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+  }
+}
+
+/* P3 #4 — iPhone SE (<= 480px): compactar cabecera para mostrar filas arriba del pliegue */
+@media (max-width: 480px) {
+  .gradebook-header-container {
+    padding: 8px 10px !important;
+    margin-bottom: 6px !important;
+    gap: 6px !important;
+  }
+
+  .gradebook-switchers-row {
+    gap: 6px !important;
+  }
+
+  .gradebook-actions-col {
+    gap: 6px !important;
+  }
+
+  .gradebook-actions-col .btn {
+    height: 38px !important;
+    font-size: 12px !important;
+    padding: 0 8px !important;
+  }
+
+  .table-toolbar {
+    padding: 4px 0 !important;
+    margin-bottom: 4px !important;
+  }
+}

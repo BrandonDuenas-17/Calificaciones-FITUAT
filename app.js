@@ -1046,7 +1046,7 @@ const App = (() => {
         <div style="display: inline-block; padding: 5px 16px; border-radius: 20px; background: rgba(224, 126, 51, 0.12); color: var(--uat-orange); font-weight: 700; font-size: 12px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.6px;">
           Aviso de Periodo Escolar
         </div>
-        <h2 style="font-size: 22px; font-weight: 800; color: var(--uat-blue-night); margin-bottom: 10px;">
+        <h2 style="font-size: 22px; font-weight: 800; color: var(--text-primary); margin-bottom: 10px;">
           Las listas de este semestre aún no están cargadas
         </h2>
         <p style="font-size: 14.5px; color: var(--text-secondary); max-width: 580px; margin: 0 auto 20px; line-height: 1.55;">
@@ -1054,7 +1054,7 @@ const App = (() => {
         </p>
         <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 18px; max-width: 560px; margin: 0 auto 24px; display: flex; align-items: center; gap: 12px; text-align: left;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" stroke-width="2" style="flex-shrink: 0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span style="font-size: 13px; color: var(--uat-blue-night); line-height: 1.45;">
+          <span style="font-size: 13px; color: var(--text-primary); line-height: 1.45;">
             <b>Tus datos están protegidos:</b> Todas tus calificaciones, alumnos y materias del semestre <b>2026 - 3 OTOÑO</b> están 100% seguras y respaldadas en la base de datos.
           </span>
         </div>
@@ -1674,7 +1674,7 @@ const App = (() => {
             <div class="rollup-badge">
               <span class="rollup-icon">↗</span>
               <span class="rollup-name">${this.escapeHtml(student.nombre)}</span>
-              <span class="rollup-mobile-hint">📱 Ficha</span>
+              <button type="button" class="rollup-mobile-hint" aria-label="Abrir ficha de ${this.escapeHtml(student.nombre)}">📱 Ficha</button>
             </div>
           </td>
           <td class="col-final">
@@ -2009,7 +2009,7 @@ const App = (() => {
           </thead>
           <tbody id="gradebookTableBody">
             ${rowsHtml
-              ? `${rowsHtml}<tr id="gradebookEmptySearchRow" style="display: ${visibleCount === 0 ? '' : 'none'};"><td colspan="${totalTableCols}" class="gradebook-empty-search-cell">No se encontraron alumnos para «<b id="gradebookEmptySearchQuery">${this.escapeHtml(this.searchTerm)}</b>». <button type="button" class="btn btn-default btn-xs" onclick="App.clearGradebookSearch()">Limpiar búsqueda</button></td></tr>`
+              ? `${rowsHtml}<tr id="gradebookEmptySearchRow" style="display: ${visibleCount === 0 ? '' : 'none'};"><td colspan="${totalTableCols}" class="gradebook-empty-search-cell"><div class="gradebook-empty-search-sticky"><span>No se encontraron alumnos para «<b id="gradebookEmptySearchQuery">${this.escapeHtml(this.searchTerm)}</b>».</span> <button type="button" class="btn btn-default btn-xs" onclick="App.clearGradebookSearch()">Limpiar búsqueda</button></div></td></tr>`
               : `<tr><td colspan="${totalTableCols}" style="text-align: center; padding: 24px; color: var(--text-tertiary);">No se encontraron alumnos registrados.</td></tr>`}
           </tbody>
           <tfoot>
@@ -2036,15 +2036,15 @@ const App = (() => {
             </tr>
           </tfoot>
         </table>
-        <div class="table-bottom-bar">
-          <button class="add-row-btn" onclick="App.addNewStudentToCourse()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Nuevo alumno a la lista
-          </button>
-          <div id="cloudSaveStatusIndicator" class="cloud-save-status-indicator saved" title="Todos los cambios se almacenan directamente en Supabase (PostgreSQL) en la nube">
-            <span class="cloud-save-dot"></span>
-            <span id="cloudSaveStatusText">Sincronizado en la nube (Supabase)</span>
-          </div>
+      </div>
+      <div class="table-bottom-bar">
+        <button type="button" class="add-row-btn" onclick="App.addNewStudentToCourse()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Nuevo alumno a la lista
+        </button>
+        <div id="cloudSaveStatusIndicator" class="cloud-save-status-indicator saved" title="Todos los cambios se almacenan directamente en Supabase (PostgreSQL) en la nube">
+          <span class="cloud-save-dot"></span>
+          <span id="cloudSaveStatusText">Sincronizado en la nube (Supabase)</span>
         </div>
       </div>
     `;
@@ -3486,7 +3486,7 @@ const App = (() => {
         contentHtml = `
           <div class="attendance-empty-card" style="padding: 50px 24px; text-align: center; background: var(--bg-card); border: 2px dashed var(--border-color); border-radius: 12px; margin-top: 14px;">
             <div style="font-size: 46px; margin-bottom: 12px;">📊</div>
-            <h3 style="font-size: 18px; font-weight: 700; color: var(--uat-blue-night); margin-bottom: 6px;">
+            <h3 style="font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">
               Sábana sin fechas registradas en la Unidad ${currentUnit}
             </h3>
             <p style="font-size: 13.5px; color: var(--text-secondary); max-width: 520px; margin: 0 auto 20px; line-height: 1.5;">
@@ -3547,10 +3547,10 @@ const App = (() => {
                 ${badgeTagHtml}
                 ${!isAttReadOnly ? `
                   <div class="att-header-actions">
-                    <button type="button" class="btn-att-hdr-action" title="Marcar a todos Presentes (P) en esta fecha" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)">⚡</button>
-                    <button type="button" class="btn-att-hdr-action" title="Dejar en blanco todas las casillas de esta fecha" onclick="App.clearAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">🧹</button>
-                    <button type="button" class="btn-att-hdr-action" title="Editar fecha o tema" onclick="App.promptEditAttendanceDate(this.closest('[data-session-id]').dataset.sessionId)">✏️</button>
-                    <button type="button" class="btn-att-hdr-action btn-att-hdr-del" title="Eliminar esta fecha de clase" onclick="App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">✕</button>
+                    <button type="button" class="btn-att-hdr-action" aria-label="Marcar todos presentes" title="Marcar a todos Presentes (P) en esta fecha" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)">⚡</button>
+                    <button type="button" class="btn-att-hdr-action" aria-label="Limpiar casillas de esta fecha" title="Dejar en blanco todas las casillas de esta fecha" onclick="App.clearAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">🧹</button>
+                    <button type="button" class="btn-att-hdr-action" aria-label="Editar fecha o tema" title="Editar fecha o tema" onclick="App.promptEditAttendanceDate(this.closest('[data-session-id]').dataset.sessionId)">✏️</button>
+                    <button type="button" class="btn-att-hdr-action btn-att-hdr-del" aria-label="Eliminar fecha de clase" title="Eliminar esta fecha de clase" onclick="App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)">✕</button>
                   </div>
                 ` : ''}
               </div>
@@ -3633,7 +3633,10 @@ const App = (() => {
             <tr id="att-row-${recIdx}" class="${isExceeded ? (esSd ? 'row-sin-derecho' : 'row-loss-asistencia') : ''}">
               <td class="col-sabana-col-1 col-sticky-index" style="text-align: center; font-size: 12px; color: var(--text-tertiary);">${recIdx + 1}</td>
               <td class="col-sabana-col-2 col-sticky-mat" style="font-weight: 600; font-family: monospace; font-size: 12.5px;">${this.escapeHtml(rec.matricula)}</td>
-              <td class="col-sabana-col-3 col-sticky-name" style="font-weight: 500; font-size: 13px;" title="${this.escapeHtml(student.nombre)}">${this.escapeHtml(student.nombre)}</td>
+              <td class="col-sabana-col-3 col-sticky-name" style="font-weight: 500; font-size: 13px;" title="${this.escapeHtml(student.nombre)}">
+                <span class="sabana-student-name">${this.escapeHtml(student.nombre)}</span>
+                <span class="sabana-mobile-mat">${this.escapeHtml(rec.matricula)}</span>
+              </td>
               ${sessionCellsHtml}
               <td class="col-summary-num"><span id="row-p-${recIdx}">${p}</span></td>
               <td class="col-summary-num col-summary-f ${effectiveFaltas > 0 ? 'has-faltas' : ''}">
@@ -3688,12 +3691,12 @@ const App = (() => {
 
         contentHtml = `
           <div class="attendance-table-info-bar" style="display: flex; align-items: center; justify-content: space-between; margin: 6px 0 4px 0; padding: 2px 4px; flex-wrap: wrap; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-primary);">
               <span>📅 Fechas de Clase • Unidad ${currentUnit} (${unitSessions.length} sesiones registradas)</span>
               ${isUnitLocked ? `<span class="status-badge status-pending" style="font-size: 11px;">🔒 Unidad ${currentUnit} bloqueada</span>` : ''}
             </div>
             ${!isAttReadOnly ? `
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="App.promptAddAttendanceDate()" title="Añadir otra fecha de clase a esta unidad" style="border-radius: 6px; font-size: 12px; font-weight: 700; padding: 4px 12px; display: inline-flex; align-items: center; gap: 5px;">
+              <button type="button" class="btn btn-sm btn-outline-primary btn-att-add-date" onclick="App.promptAddAttendanceDate()" title="Añadir otra fecha de clase a esta unidad" style="border-radius: 6px; font-size: 12px; font-weight: 700; padding: 4px 12px; display: inline-flex; align-items: center; gap: 5px;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Añadir Fecha
               </button>
@@ -3769,7 +3772,7 @@ const App = (() => {
         contentHtml = `
           <div class="attendance-empty-card" style="padding: 48px 24px; text-align: center; background: var(--bg-card); border: 2px dashed var(--border-color); border-radius: 12px; margin-top: 14px;">
             <div style="font-size: 46px; margin-bottom: 12px;">📅</div>
-            <h3 style="font-size: 18px; font-weight: 700; color: var(--uat-blue-night); margin-bottom: 6px;">Sin clases registradas en la Unidad ${currentUnit}</h3>
+            <h3 style="font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Sin clases registradas en la Unidad ${currentUnit}</h3>
             <p style="font-size: 13.5px; color: var(--text-secondary); max-width: 480px; margin: 0 auto 16px;">Comienza a pasar lista registrando la primera clase de esta unidad.</p>
             <button class="btn btn-primary" onclick="App.addAttendanceSession()">
               + Registrar Clase de Hoy
@@ -3817,7 +3820,7 @@ const App = (() => {
               <td class="col-index" style="width: 40px; text-align: center;">${recIdx + 1}</td>
               <td class="col-matricula" style="width: 130px; font-weight: 600;">${this.escapeHtml(rec.matricula)}</td>
               <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
-              <td style="width: 220px; text-align: center;">
+              <td class="col-diario-pills" data-label="Estado de hoy" style="width: 220px; text-align: center;">
                 <div class="attendance-pills-group" data-session-id="${safeActiveSid}">
                   <button type="button" class="btn-att-pill att-p ${status === 'P' ? 'active' : ''}" ${isAttReadOnly ? 'disabled' : ''}
                     title="Presente" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'P')">P</button>
@@ -3829,7 +3832,7 @@ const App = (() => {
                     title="Justificado" onclick="App.setStudentSessionStatus(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 'J')">J</button>
                 </div>
               </td>
-              <td style="width: 140px; text-align: center;">
+              <td class="col-diario-part" data-label="Participación" style="width: 140px; text-align: center;">
                 <div class="part-stepper-control" data-session-id="${safeActiveSid}">
                   <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, -1)" title="Restar participación" ${isAttReadOnly || partCount <= 0 ? 'disabled' : ''}>−</button>
                   <span class="part-count-badge ${partCount > 0 ? 'has-parts' : ''}">
@@ -3838,7 +3841,7 @@ const App = (() => {
                   <button type="button" class="btn-part-step" onclick="App.adjustStudentSessionPart(${recIdx}, this.closest('[data-session-id]').dataset.sessionId, 1)" title="Sumar participación" ${isAttReadOnly ? 'disabled' : ''}>+</button>
                 </div>
               </td>
-              <td style="width: 180px; text-align: right;">
+              <td class="col-diario-acum" data-label="Acumulado U${currentUnit}" style="width: 180px; text-align: right;">
                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                   <span class="badge-faltas ${isExceeded ? (esSd ? 'badge-faltas-sd' : 'badge-faltas-loss') : ''}" title="${faltasEvaluadas} falta(s) acumuladas (${isSemestre ? 'Semestre' : `Unidad ${currentUnit}`})">
                     ${badgePrefix}${unitFaltas} faltas${isSemestre ? ` (Sem: ${semFaltas})` : ''}
@@ -3890,15 +3893,18 @@ const App = (() => {
 
             ${!isAttReadOnly ? `
               <div class="session-actions-right">
-                <button class="btn btn-sm btn-default" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)" title="Marcar a todos con Presente (P)">
+                <button type="button" class="btn btn-sm btn-default" onclick="App.markAllPresent(this.closest('[data-session-id]').dataset.sessionId)" title="Marcar a todos con Presente (P)">
                   ⚡ Marcar Todos Presentes
+                </button>
+                <button type="button" class="btn btn-sm btn-danger-outline btn-delete-active-session" onclick="App.deleteAttendanceSession(this.closest('[data-session-id]').dataset.sessionId)" title="Eliminar esta sesión de clase">
+                  🗑️ Eliminar Clase
                 </button>
               </div>
             ` : (isUnitLocked ? `<span class="status-badge status-pending" style="font-size: 11px;">🔒 Unidad ${currentUnit} bloqueada</span>` : '')}
           </div>
 
-          <div class="notion-table-wrapper" style="margin-top: 12px;">
-            <table class="notion-table" style="table-layout: fixed;">
+          <div class="notion-table-wrapper attendance-cards-wrapper" style="margin-top: 12px;">
+            <table class="notion-table attendance-diario-table" style="table-layout: fixed;">
               <thead>
                 <tr>
                   <th style="width: 40px; text-align: center;">#</th>
@@ -3956,32 +3962,32 @@ const App = (() => {
             <td class="col-index" style="width: 40px; text-align: center;">${recIdx + 1}</td>
             <td class="col-matricula" style="width: 130px; font-weight: 600;">${this.escapeHtml(rec.matricula)}</td>
             <td class="col-nombre" style="font-weight: 500;">${this.escapeHtml(student.nombre)}</td>
-            <td style="width: 100px; text-align: center;">
+            <td class="col-quick-field col-quick-asist" data-label="Asistencias" style="width: 100px; text-align: center;">
               <input type="number" min="0" max="${this.safeNumVal(totalClases)}" id="quick-asist-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600;" 
                 value="${this.safeNumVal(initAsistDays)}" placeholder="-" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
-            <td style="width: 90px; text-align: center;">
+            <td class="col-quick-field col-quick-faltas" data-label="Faltas" style="width: 90px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-faltas-${recIdx}" class="cell-input ${isExceeded ? 'cell-sd-text' : ''}" style="text-align: center; font-weight: 600;"
                 value="${this.safeNumVal(fVal)}" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
-            <td style="width: 80px; text-align: center;">
+            <td class="col-quick-field col-quick-ret" data-label="Retardos" style="width: 80px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-ret-${recIdx}" class="cell-input" style="text-align: center;" 
                 value="" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
-            <td style="width: 80px; text-align: center;">
+            <td class="col-quick-field col-quick-just" data-label="Justificadas" style="width: 80px; text-align: center;">
               <input type="number" min="0" max="99" id="quick-just-${recIdx}" class="cell-input" style="text-align: center;" 
                 value="" placeholder="0" ${isAttReadOnly ? 'readonly' : ''} oninput="App.onQuickRowInput(${recIdx})" onfocus="this.select()" />
             </td>
-            <td style="width: 90px; text-align: center;">
+            <td class="col-quick-field col-quick-pct" data-label="% Asist." style="width: 90px; text-align: center;">
               <span id="quick-preview-pct-${recIdx}" class="summary-chip" style="font-weight: 700; ${hasStoredAsist ? '' : 'color: var(--text-tertiary);'}">
                 ${hasStoredAsist ? this.safeNumVal(aVal) + '%' : '-'}
               </span>
             </td>
-            <td style="width: 100px; text-align: center;">
+            <td class="col-quick-field col-quick-part" data-label="Participación" style="width: 100px; text-align: center;">
               <input type="number" min="0" max="999" id="quick-part-${recIdx}" class="cell-input" style="text-align: center; font-weight: 600; color: var(--uat-orange);" 
                 value="${this.safeNumVal(pVal)}" placeholder="-" ${isAttReadOnly ? 'readonly' : ''} onfocus="this.select()" />
             </td>
-            <td id="quick-status-${recIdx}" style="width: 120px; text-align: center;">
+            <td id="quick-status-${recIdx}" class="col-quick-status" data-label="Derecho" style="width: 120px; text-align: center;">
               ${statusBadgeHtml}
             </td>
           </tr>
@@ -4007,8 +4013,8 @@ const App = (() => {
           ` : `<span class="status-badge status-pending" style="font-size: 11px;">🔒 ${isUnitLocked ? `Unidad ${currentUnit} bloqueada` : 'Solo Lectura'}</span>`}
         </div>
 
-        <div class="notion-table-wrapper" style="margin-top: 12px;">
-          <table class="notion-table" style="table-layout: fixed;">
+        <div class="notion-table-wrapper attendance-cards-wrapper" style="margin-top: 12px;">
+          <table class="notion-table attendance-rapido-table" style="table-layout: fixed;">
             <thead>
               <tr>
                 <th style="width: 40px; text-align: center;">#</th>
@@ -4157,7 +4163,7 @@ const App = (() => {
           <div class="attendance-mode-selector">
             <button type="button" class="attendance-mode-tab-btn ${this.attendanceMode === 'sabana' ? 'active' : ''}" 
               onclick="App.setAttendanceMode('sabana')">
-              📊 Sábana Completa (Cuadrícula)
+              📊 Sábana<span class="hide-on-mobile"> Completa (Cuadrícula)</span>
             </button>
             <button type="button" class="attendance-mode-tab-btn ${this.attendanceMode === 'diario' ? 'active' : ''}" 
               onclick="App.setAttendanceMode('diario')">
@@ -4165,7 +4171,7 @@ const App = (() => {
             </button>
             <button type="button" class="attendance-mode-tab-btn ${this.attendanceMode === 'rapido' ? 'active' : ''}" 
               onclick="App.setAttendanceMode('rapido')">
-              📝 Vaciado Rápido (Papel)
+              📝 Vaciado Rápido<span class="hide-on-mobile"> (Papel)</span>
             </button>
           </div>
         </div>
@@ -4405,8 +4411,7 @@ const App = (() => {
             <div class="dir-mobile-card-name">${escNom || 'Sin nombre registrado'}</div>
             <div class="dir-mobile-card-meta">
               <span class="dir-mobile-card-mat">${escMat || 'Sin matrícula'}</span>
-              <span>•</span>
-              <span>${escCar}</span>
+              <span class="dir-mobile-card-carrera">${escCar}</span>
             </div>
           </div>
           <div class="dir-mobile-card-right">
@@ -4450,7 +4455,7 @@ const App = (() => {
           <div class="search-input-wrap dir-search-wrap">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="search" id="directorySearchInput" class="search-input" aria-label="Buscar alumno en directorio"
-              placeholder="Buscar por matrícula, nombre o carrera..."
+              placeholder="Buscar matrícula, nombre o carrera..."
               value="${this.escapeHtml(this.directorySearchQuery)}"
               oninput="App.filterDirectoryTable(this.value)" />
             <button type="button" id="dirSearchClearBtn" class="dir-search-clear-btn" aria-label="Limpiar búsqueda"
@@ -4491,14 +4496,14 @@ const App = (() => {
             </tr>
           </tbody>
         </table>
-        <div class="table-bottom-bar">
-          <button class="add-row-btn" onclick="App.addEmptyStudentToDirectory()">
-            + Nuevo registro de alumno
-          </button>
-          <span style="font-size: 11.5px; color: var(--text-tertiary);">
-            Total de alumnos en catálogo: ${students.length}
-          </span>
-        </div>
+      </div>
+      <div class="table-bottom-bar dir-table-bottom-bar ${isMobileEdit ? 'dir-mobile-table-visible' : 'dir-desktop-only-table'}">
+        <button type="button" class="add-row-btn" onclick="App.addEmptyStudentToDirectory()">
+          + Nuevo registro de alumno
+        </button>
+        <span style="font-size: 11.5px; color: var(--text-tertiary);">
+          Total de alumnos en catálogo: ${students.length}
+        </span>
       </div>
     `;
     setTimeout(() => {
@@ -4812,12 +4817,12 @@ const App = (() => {
             <p>
               Genera una hoja de cálculo limpia con formato de acta oficial, lista para subir a la carpeta de <b>Archivos en Teams</b>. Las columnas incluyen Evaluaciones por unidad, Proyecto y Calificación Final.
             </p>
-            <div class="export-options">
-              <label class="checkbox-label">
+            <div class="export-options teams-checkboxes">
+              <label class="checkbox-label manage-checkbox-label">
                 <input type="checkbox" id="teamsIncludeNames" checked />
                 <span>Incluir nombres completos</span>
               </label>
-              <label class="checkbox-label">
+              <label class="checkbox-label manage-checkbox-label">
                 <input type="checkbox" id="teamsPrivacyOnly" onchange="document.getElementById('teamsIncludeNames').checked = !this.checked;" />
                 <span>Modo Privacidad: Solo publicar por <b>Matrícula</b></span>
               </label>
@@ -4920,7 +4925,7 @@ const App = (() => {
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 18px;">
           Define la cantidad máxima de firmas para la escala del <b>${wF}%</b> en cada una de las <b>${numUnits} unidades</b> de esta materia:
         </p>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px;">
+        <div class="config-units-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin-bottom: 20px;">
           ${unitIndices.map(u => `
             <div>
               <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Unidad ${u}</label>
@@ -4951,7 +4956,7 @@ const App = (() => {
         return `
           <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 14px; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
             <div style="font-size: 12.5px; line-height: 1.5;">
-              <b style="color: var(--uat-blue-night);">🛡️ Política de Límite de Faltas:</b>
+              <b style="color: var(--text-primary);">🛡️ Política de Límite de Faltas:</b>
               ${policy.limiteFaltasActivo
                 ? `<span style="color: var(--color-red); font-weight: 700;">Activa (${ambitoTxt} • Máx ${policy.maxFaltas} faltas • ${this.escapeHtml(sancionTxt)})</span>`
                 : `<span style="color: var(--text-tertiary);">Desactivada (Solo registro informativo)</span>`
@@ -6766,12 +6771,12 @@ const App = (() => {
             <span style="font-size: 12px; font-weight: 700; color: var(--uat-orange); min-width: 65px;">Unidad ${u}:</span>
           </div>
           <div class="unit-date-inputs" style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; justify-content: flex-end; flex-wrap: wrap; min-width: 0;">
-            <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
+            <div class="unit-date-pair" style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
               <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Del:</span>
               <input type="date" value="${this.escapeHtml(uDate.inicio || '')}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'inicio', this.value)" />
             </div>
-            <div style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
+            <div class="unit-date-pair" style="display: flex; align-items: center; gap: 4px; flex: 1 1 125px; min-width: 0;">
               <span style="font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;">Al:</span>
               <input type="date" value="${this.escapeHtml(uDate.fin || '')}" class="form-control" style="font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; height: 32px;"
                 onchange="App._syncManageUnitDate('${uKey}', 'fin', this.value)" />

@@ -37,9 +37,9 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=88">
+  <link rel="stylesheet" href="styles.css?v=89">
   <!-- SheetJS 0.20.3 local en vendor/ (parcheada CVE-2023-30533 y CVE-2024-22363) -->
-  <script src="vendor/xlsx.full.min.js?v=88"></script>
+  <script src="vendor/xlsx.full.min.js?v=89"></script>
 </head>
 <body>
 
@@ -199,7 +199,7 @@
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
             <div>
-              <span style="font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">Unidades de la Materia:</span>
+              <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Unidades de la Materia:</span>
               <p style="font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0 0;">Cada unidad crea automáticamente una columna de firmas y su examen correspondiente.</p>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 8px;">
@@ -233,19 +233,19 @@
 
         <!-- Sección de Ponderación de Criterios (Firmas, Exámenes, Asistencia, Participación) -->
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap;">
             <div>
-              <span style="font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">Criterios de Evaluación por Unidad:</span>
+              <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Criterios de Evaluación por Unidad:</span>
               <p style="font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0 0;">Define los porcentajes de cada criterio. Deben sumar 100%.</p>
             </div>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
+            <label class="manage-checkbox-label" style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
               <input type="checkbox" id="manageToggleCriterios" onchange="App.toggleManageCriterios(this.checked)" style="accent-color: var(--uat-orange);" />
               Activar Asistencia & Participación
             </label>
           </div>
 
           <div id="manageWeightsContainer" style="display: none; border-top: 1px dashed var(--border-color); padding-top: 12px; margin-top: 8px;">
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px;">
+            <div class="manage-weights-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px;">
               <div>
                 <label style="font-size: 12px; font-weight: 700; color: var(--text-secondary); display: block; text-align: center; margin-bottom: 4px;">Firmas / Tareas</label>
                 <div style="display: flex; align-items: center; justify-content: center; gap: 2px;">
@@ -285,19 +285,19 @@
 
         <!-- Sección de Control de Límites de Faltas y Asistencia (Completamente Opcional) -->
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
-          <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
             <div>
-              <span style="font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">Reglas y Límites de Inasistencias:</span>
+              <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Reglas y Límites de Inasistencias:</span>
               <p style="font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0 0;">Opcional: Aplica sanciones automáticas (perder puntos de asistencia o derecho a examen).</p>
             </div>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
+            <label class="manage-checkbox-label" style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
               <input type="checkbox" id="manageToggleLimiteFaltas" onchange="App.toggleManageLimiteFaltas(this.checked)" style="accent-color: var(--uat-orange);" />
               Activar Límite de Faltas
             </label>
           </div>
 
           <div id="manageLimiteFaltasContainer" style="display: none; border-top: 1px dashed var(--border-color); padding-top: 12px; margin-top: 10px;">
-            <div style="display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 10px; align-items: start;">
+            <div class="manage-faltas-grid" style="display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 10px; align-items: start;">
               <div>
                 <label style="font-size: 12px; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 4px;">Ámbito de Evaluación:</label>
                 <select id="manageAmbitoLimiteSelect" class="form-control" style="font-size: 12px;" onchange="App.onAmbitoLimiteChange(this.value)">
@@ -312,12 +312,12 @@
             </div>
 
             <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px;">
-              <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div>
-                  <span style="font-size: 12px; font-weight: 700; color: var(--uat-blue-night);">Consecuencia al Superar el Límite de Faltas:</span>
+                  <span style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Consecuencia al Superar el Límite de Faltas:</span>
                   <p style="font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0 0;">Opcional: Aplica una sanción automática si el alumno supera las faltas permitidas.</p>
                 </div>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
+                <label class="manage-checkbox-label" style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--uat-orange);">
                   <input type="checkbox" id="manageToggleConsecuencia" onchange="App.toggleManageConsecuencia(this.checked)" style="accent-color: var(--uat-orange);" />
                   Activar Consecuencia
                 </label>
@@ -342,9 +342,9 @@
 
         <!-- Sección de Periodos y Fechas de Unidades (Opcional) -->
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 10px; flex-wrap: wrap;">
             <div>
-              <span style="font-size: 13px; font-weight: 700; color: var(--uat-blue-night);">Periodos y Fechas de cada Unidad:</span>
+              <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Periodos y Fechas de cada Unidad:</span>
               <p style="font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0 0;">Opcional: Delimita qué fechas corresponden a cada unidad para sincronizar con el calendario y asistencias.</p>
             </div>
             <button type="button" class="btn btn-xs btn-default" onclick="App.suggestOfficialUnitDates()" style="font-size: 12px; padding: 4px 8px;">
@@ -358,11 +358,11 @@
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
           <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Otras Acciones:</label>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn btn-sm btn-default" style="flex: 1;" onclick="App.duplicateCurrentCourse()">
+          <div class="manage-extra-actions" style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-sm btn-default" style="flex: 1;" onclick="App.duplicateCurrentCourse()">
               📋 Duplicar para otro Grupo
             </button>
-            <button class="btn btn-sm btn-default" style="color: var(--fiuat-red); border-color: rgba(235, 87, 87, 0.3);" onclick="App.deleteCurrentCourse()">
+            <button type="button" class="btn btn-sm btn-default btn-danger-outline" onclick="App.deleteCurrentCourse()">
               🗑️ Eliminar Lista
             </button>
           </div>
@@ -391,11 +391,11 @@
       <div class="modal-body" id="officialCalModalBody">
         <!-- Renderizado dinámicamente con los meses oficiales y días remarcados -->
       </div>
-      <div class="modal-footer" style="justify-content: space-between;">
-        <button class="btn btn-primary" onclick="App.syncOfficialCalendar(true)">
+      <div class="modal-footer official-cal-modal-footer" style="justify-content: space-between;">
+        <button type="button" class="btn btn-primary" onclick="App.syncOfficialCalendar(true)">
           ⚡ Cargar / Sincronizar estos Días en Lista de Asistencias
         </button>
-        <button class="btn btn-default" onclick="App.closeOfficialCalendarModal()">Cerrar</button>
+        <button type="button" class="btn btn-default" onclick="App.closeOfficialCalendarModal()">Cerrar</button>
       </div>
     </div>
   </div>
@@ -419,12 +419,12 @@
         </div>
       </div>
       <div class="modal-footer" style="justify-content: space-between;">
-        <button class="btn btn-default" style="color: var(--color-red);" onclick="App.deleteAttendanceSessionFromModal()">
+        <button type="button" class="btn btn-default btn-danger-outline" onclick="App.deleteAttendanceSessionFromModal()">
           🗑️ Eliminar Fecha
         </button>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-default" onclick="App.closeEditAttendanceModal()">Cancelar</button>
-          <button class="btn btn-primary" onclick="App.submitEditAttendanceSession()">Guardar</button>
+        <div class="modal-footer-actions" style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-default" onclick="App.closeEditAttendanceModal()">Cancelar</button>
+          <button type="button" class="btn btn-primary" onclick="App.submitEditAttendanceSession()">Guardar</button>
         </div>
       </div>
     </div>
@@ -455,7 +455,7 @@
         <div id="excelImportDropzone" class="excel-dropzone" onclick="document.getElementById('excelAttendanceFileInput').click()" ondragover="App.handleExcelDragOver(event)" ondragleave="App.handleExcelDragLeave(event)" ondrop="App.handleExcelDrop(event)">
           <div id="excelImportDropzoneContent">
             <div style="font-size: 38px; margin-bottom: 8px;">📂</div>
-            <p style="font-weight: 700; color: var(--uat-blue-night); margin-bottom: 4px; font-size: 14px;">
+            <p style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px; font-size: 14px;">
               Arrastra tu archivo Excel aquí o haz clic para seleccionarlo
             </p>
             <p style="font-size: 12px; color: var(--text-secondary); margin: 0;">
@@ -495,7 +495,7 @@
           <div id="excelImportUnitDelimitationContainer" style="display: none; margin-top: 12px; padding: 12px; background: rgba(224, 90, 43, 0.05); border: 1px solid rgba(224, 90, 43, 0.25); border-radius: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
               <div>
-                <b style="font-size: 12px; color: var(--uat-blue-night);">📅 Delimitación de Semanas / Fechas por Unidad:</b>
+                <b style="font-size: 12px; color: var(--text-primary);">📅 Delimitación de Semanas / Fechas por Unidad:</b>
                 <span id="excelImportDatesTotalBadge" style="font-size: 12px; margin-left: 6px; color: var(--text-tertiary);"></span>
               </div>
               <button type="button" class="btn btn-xs btn-default" onclick="App.autoDistributeExcelDatesEvenly()" style="font-size: 12px; padding: 4px 10px; font-weight: 700; color: #a84b15; border-color: #a84b15;">
@@ -508,7 +508,7 @@
           </div>
 
           <div id="excelImportDatesOptionRow" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); display: none;">
-            <label class="checkbox-label" style="font-size: 12px; font-weight: 600; color: var(--uat-blue-night);">
+            <label class="checkbox-label manage-checkbox-label" style="font-size: 12px; font-weight: 600; color: var(--text-primary);">
               <input type="checkbox" id="excelImportSyncSessionsCheckbox" checked style="accent-color: var(--uat-orange);" />
               <span>Sincronizar las columnas de fecha detectadas directamente a la Sábana de Asistencias</span>
             </label>
@@ -521,7 +521,7 @@
         <!-- Tabla de Previsualización en Vivo -->
         <div id="excelImportPreviewContainer" style="display: none; margin-top: 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-size: 12px; font-weight: 700; color: var(--uat-blue-night);">Previsualización de Coincidencias en el Grupo:</span>
+            <span style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Previsualización de Coincidencias en el Grupo:</span>
             <span id="excelImportMatchCountBadge" style="font-size: 12px; font-weight: 700;" class="status-badge status-aprobado">0 / 0</span>
           </div>
           <div style="max-height: 240px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; padding: 4px 6px;">
@@ -546,9 +546,9 @@
 
       <div class="modal-footer" style="justify-content: space-between;">
         <span id="excelImportFooterSummary" style="font-size: 12px; color: var(--text-tertiary);"></span>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-default" onclick="App.closeExcelAttendanceImportModal()">Cancelar</button>
-          <button class="btn btn-primary" id="btnApplyExcelAttendance" onclick="App.applyExcelAttendanceImport()" disabled style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+        <div class="modal-footer-actions" style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-default" onclick="App.closeExcelAttendanceImportModal()">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btnApplyExcelAttendance" onclick="App.applyExcelAttendanceImport()" disabled style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
             ⚡ Aplicar Asistencias
           </button>
         </div>
@@ -826,12 +826,12 @@
   <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
   <!-- Supabase JS Client v2.49.4 local en vendor/ -->
-  <script src="vendor/supabase.min.js?v=88"></script>
-  <script src="math_engine.js?v=88"></script>
-  <script src="supabase_service.js?v=88"></script>
-  <script src="exporter.js?v=88"></script>
-  <script src="app.js?v=88"></script>
-  <script src="attendance_importer.js?v=88"></script>
-  <script src="admin_panel.js?v=88"></script>
+  <script src="vendor/supabase.min.js?v=89"></script>
+  <script src="math_engine.js?v=89"></script>
+  <script src="supabase_service.js?v=89"></script>
+  <script src="exporter.js?v=89"></script>
+  <script src="app.js?v=89"></script>
+  <script src="attendance_importer.js?v=89"></script>
+  <script src="admin_panel.js?v=89"></script>
 </body>
 </html>
