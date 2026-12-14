@@ -8374,28 +8374,31 @@ button.rollup-mobile-hint {
     box-shadow: none !important;
   }
 
-  .attendance-diario-table,
-  .attendance-rapido-table {
+  .attendance-main-area .notion-table.attendance-diario-table,
+  .attendance-main-area .notion-table.attendance-rapido-table {
     display: block !important;
     min-width: 0 !important;
+    max-width: 100% !important;
     width: 100% !important;
+    table-layout: auto !important;
     border: none !important;
   }
 
-  .attendance-diario-table thead,
-  .attendance-rapido-table thead {
+  .attendance-main-area .notion-table.attendance-diario-table thead,
+  .attendance-main-area .notion-table.attendance-rapido-table thead {
     display: none !important;
   }
 
-  .attendance-diario-table tbody,
-  .attendance-rapido-table tbody {
+  .attendance-main-area .notion-table.attendance-diario-table tbody,
+  .attendance-main-area .notion-table.attendance-rapido-table tbody {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
     width: 100% !important;
+    min-width: 0 !important;
   }
 
-  .attendance-diario-table tr {
+  .attendance-main-area .notion-table.attendance-diario-table tr {
     display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
@@ -8405,9 +8408,11 @@ button.rollup-mobile-hint {
     border-radius: 12px !important;
     box-shadow: var(--shadow-sm) !important;
     width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 
-  .attendance-rapido-table tr {
+  .attendance-main-area .notion-table.attendance-rapido-table tr {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px 10px !important;
@@ -8417,31 +8422,39 @@ button.rollup-mobile-hint {
     border-radius: 12px !important;
     box-shadow: var(--shadow-sm) !important;
     width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 
-  .attendance-diario-table td,
-  .attendance-rapido-table td {
+  .attendance-main-area .notion-table.attendance-diario-table td,
+  .attendance-main-area .notion-table.attendance-rapido-table td,
+  .attendance-main-area .notion-table.attendance-diario-table td.col-nombre,
+  .attendance-main-area .notion-table.attendance-rapido-table td.col-nombre,
+  [data-theme="dark"] .attendance-main-area .notion-table.attendance-diario-table td.col-nombre,
+  [data-theme="dark"] .attendance-main-area .notion-table.attendance-rapido-table td.col-nombre {
     position: static !important;
     left: auto !important;
     top: auto !important;
     z-index: auto !important;
     box-shadow: none !important;
     border: none !important;
+    border-right: none !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
     height: auto !important;
     padding: 0 !important;
     background: transparent !important;
+    background-color: transparent !important;
   }
 
-  .attendance-diario-table td.col-index,
-  .attendance-rapido-table td.col-index {
+  .attendance-main-area .notion-table.attendance-diario-table td.col-index,
+  .attendance-main-area .notion-table.attendance-rapido-table td.col-index {
     display: none !important;
   }
 
-  .attendance-diario-table td.col-nombre,
-  .attendance-rapido-table td.col-nombre {
+  .attendance-main-area .notion-table.attendance-diario-table td.col-nombre,
+  .attendance-main-area .notion-table.attendance-rapido-table td.col-nombre {
     order: 1;
     grid-column: 1 / -1 !important;
     font-size: 14px !important;
@@ -8450,8 +8463,8 @@ button.rollup-mobile-hint {
     line-height: 1.3 !important;
   }
 
-  .attendance-diario-table td.col-matricula,
-  .attendance-rapido-table td.col-matricula {
+  .attendance-main-area .notion-table.attendance-diario-table td.col-matricula,
+  .attendance-main-area .notion-table.attendance-rapido-table td.col-matricula {
     order: 2;
     grid-column: 1 / -1 !important;
     font-size: 12px !important;
@@ -8576,10 +8589,10 @@ button.rollup-mobile-hint {
     min-height: 42px !important;
   }
 
-  .btn-stepper-unit {
+  .units-quick-stepper .btn-stepper-unit {
     min-width: 40px !important;
     width: 40px !important;
-    height: 36px !important;
+    height: 40px !important;
   }
 
   #gradebookSearchInput {
